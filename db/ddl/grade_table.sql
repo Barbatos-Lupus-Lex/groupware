@@ -22,6 +22,3 @@ ADD CONSTRAINT fk_grade_created_by FOREIGN KEY (created_by) REFERENCES account(a
 ADD CONSTRAINT fk_grade_updated_by FOREIGN KEY (updated_by) REFERENCES account(account_id);
 
 GRANT INSERT, UPDATE ON groupware.grade TO 'GW_APP'@'%';
-
--- [확인용] show tables;
--- [확인용] SHOW INDEX FROM grade;

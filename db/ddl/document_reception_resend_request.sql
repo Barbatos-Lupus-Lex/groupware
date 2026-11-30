@@ -1,22 +1,21 @@
 CREATE TABLE document_reception_resend_request (
 	document_reception_resend_request_id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
-	returned_reception_id BIGINT NOT NULL,        -- 반송된 문서 수신
-	recipient_department_id BIGINT NOT NULL,      -- 새 수신처 부서
-	recipient_employee_id BIGINT NULL,            -- 비면 부서 수신
-	reason VARCHAR(1000) NULL,                    -- 요청 사유(선택)
+	returned_reception_id BIGINT NOT NULL,
+	recipient_department_id BIGINT NOT NULL,
+	recipient_employee_id BIGINT NULL,
+	reason VARCHAR(1000) NULL,
 	resend_status VARCHAR(30) NOT NULL,
-	approver_employee_id BIGINT NULL,             -- 승인·반려한 기안 부서장
-	processed_at DATETIME(6) NULL,                -- 승인·반려한 때
-	new_reception_id BIGINT NULL,                 -- 승인으로 만든 새 문서 수신
-	created_at DATETIME(6) NOT NULL,              -- 요청 시각
-	created_by BIGINT NOT NULL,                   -- 요청한 계정
+	approver_employee_id BIGINT NULL,
+	processed_at DATETIME(6) NULL,
+	new_reception_id BIGINT NULL,
+	created_at DATETIME(6) NOT NULL,
+	created_by BIGINT NOT NULL,
 	updated_at DATETIME(6) NOT NULL,
 	updated_by BIGINT NOT NULL,
-	-- UNIQUE: 반송 하나에 승인 대기·승인된 요청은 하나
+	-- UNIQUE
 	UNIQUE KEY ux_document_reception_resend_request_active ((CASE WHEN resend_status IN ('REQUESTED', 'APPROVED') THEN returned_reception_id END)),
-	-- UNIQUE: 새 수신 하나는 요청 하나에서만 생김.
 	UNIQUE KEY ux_document_reception_resend_request_new_reception (new_reception_id),
-	-- check
+	-- CHECK
 	CONSTRAINT ck_document_reception_resend_request_status CHECK (resend_status IN ('REQUESTED', 'APPROVED', 'REJECTED')),
 	CONSTRAINT ck_document_reception_resend_request_processed CHECK (((resend_status = 'REQUESTED') = (approver_employee_id IS NULL)) AND ((resend_status = 'REQUESTED') = (processed_at IS NULL))),
 	CONSTRAINT ck_document_reception_resend_request_approved CHECK ((resend_status = 'APPROVED') = (new_reception_id IS NOT NULL)),

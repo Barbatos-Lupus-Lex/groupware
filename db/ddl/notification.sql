@@ -9,6 +9,7 @@ CREATE TABLE notification (
 	created_at DATETIME(6) NOT NULL,
 	created_by BIGINT NOT NULL,
 	INDEX ix_notification_recipient (recipient_account_id, visible_at),
+    -- CHECK
 	CONSTRAINT ck_notification_type CHECK (notification_type IN ('DOCUMENT_COMPLETED', 'REFERENCE_ASSIGNED', 'PROXY_ASSIGNED', 'ACTING_ASSIGNED', 'REORGANIZATION_APPLIED', 'MORNING_SUMMARY', 'ROLE_GRANTED', 'ROLE_REVOKED', 'ROLE_PERMISSION_CHANGED')),
 	CONSTRAINT ck_notification_target_table CHECK (target_table_type IN ('DOCUMENT', 'PROXY_ASSIGNMENT', 'ACTING_ASSIGNMENT', 'REORGANIZATION', 'ROLE_GRANT', 'ROLE')),
 	CONSTRAINT ck_notification_target CHECK ((target_table_type IS NULL) = (target_row_id IS NULL)),
@@ -18,7 +19,6 @@ CREATE TABLE notification (
 ) ENGINE = InnoDB;
 
 ALTER TABLE notification ADD CONSTRAINT fk_notification_recipient FOREIGN KEY (recipient_account_id) REFERENCES account (account_id);
-
 ALTER TABLE notification ADD CONSTRAINT fk_notification_created_by FOREIGN KEY (created_by) REFERENCES account (account_id);
 
 GRANT INSERT, UPDATE (read_at) ON groupware.notification TO 'GW_APP'@'%';

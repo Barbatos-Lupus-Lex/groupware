@@ -49,13 +49,3 @@ ADD CONSTRAINT fk_department_change_successor_department FOREIGN KEY (successor_
 ADD CONSTRAINT fk_department_change_created_by FOREIGN KEY (created_by) REFERENCES account (account_id);
 
 GRANT INSERT ON groupware.department_change TO 'GW_APP'@'%';
-
--- [확인용] show tables;
--- [확인용] SHOW INDEX FROM department_change;
-
--- [확인용] SELECT CONSTRAINT_NAME, COLUMN_NAME, REFERENCED_TABLE_NAME, REFERENCED_COLUMN_NAME
--- [확인용] FROM information_schema.KEY_COLUMN_USAGE
--- [확인용] WHERE TABLE_SCHEMA = 'groupware'
--- [확인용]   AND TABLE_NAME = 'department_change'
--- [확인용]   AND REFERENCED_TABLE_NAME IS NOT NULL
--- [확인용] ORDER BY CONSTRAINT_NAME;

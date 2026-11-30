@@ -33,7 +33,4 @@ ADD CONSTRAINT fk_department_updated_by FOREIGN KEY (updated_by) REFERENCES acco
 
 GRANT INSERT, UPDATE ON groupware.department TO 'GW_APP'@'%';
 
--- [확인용] SHOW TABLES;
--- [확인용] SHOW INDEX FROM department;
-
 

@@ -17,6 +17,7 @@ CREATE TABLE appointment (
 	-- UNIQUE KEY / INDEX
 	UNIQUE KEY ux_appointment_company_opening ((CASE WHEN appointment_type = 'COMPANY_OPENING' THEN 1 END)),
 	KEY ix_appointment_effective_date (effective_date),
+    -- CHECK
 	CONSTRAINT ck_appointment_type CHECK (appointment_type IN ('COMPANY_OPENING','HIRE','REASSIGNMENT','ABSENCE','RETURN_FROM_ABSENCE','TERMINATION')),
 	CONSTRAINT ck_appointment_self_related CHECK (self_related IN ('Y','N')),
 	CONSTRAINT ck_appointment_canceled CHECK ((canceled_at IS NULL) = (canceled_by IS NULL) AND (canceled_by IS NULL) = (cancel_reason IS NULL)), -- 3 컬럼이 서로 다른 상태일 때 쓰기가 안된다.
@@ -31,14 +32,3 @@ ADD CONSTRAINT fk_appointment_created_by FOREIGN KEY (created_by) REFERENCES acc
 ADD CONSTRAINT fk_appointment_updated_by FOREIGN KEY (updated_by) REFERENCES account (account_id);
 
 GRANT INSERT, UPDATE (canceled_at, canceled_by, cancel_reason, updated_at, updated_by, version) ON groupware.appointment TO 'GW_APP'@'%';
-
-
--- [확인용] show tables;
--- [확인용] SHOW INDEX FROM appointment;
-
--- [확인용] SELECT CONSTRAINT_NAME, COLUMN_NAME, REFERENCED_TABLE_NAME, REFERENCED_COLUMN_NAME
--- [확인용] FROM information_schema.KEY_COLUMN_USAGE
--- [확인용] WHERE TABLE_SCHEMA = 'groupware'
--- [확인용]   AND TABLE_NAME = 'appointment'
--- [확인용]   AND REFERENCED_TABLE_NAME IS NOT NULL
--- [확인용] ORDER BY CONSTRAINT_NAME;

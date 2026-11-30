@@ -20,13 +20,9 @@ CREATE TABLE proxy_assignment (
 ) ENGINE = InnoDB;
 
 ALTER TABLE proxy_assignment ADD CONSTRAINT fk_proxy_assignment_original_approver FOREIGN KEY (original_approver_employee_id) REFERENCES employee (employee_id);
-
 ALTER TABLE proxy_assignment ADD CONSTRAINT fk_proxy_assignment_proxy_employee FOREIGN KEY (proxy_employee_id) REFERENCES employee (employee_id);
-
 ALTER TABLE proxy_assignment ADD CONSTRAINT fk_proxy_assignment_canceled_by FOREIGN KEY (canceled_by) REFERENCES account (account_id);
-
 ALTER TABLE proxy_assignment ADD CONSTRAINT fk_proxy_assignment_created_by FOREIGN KEY (created_by) REFERENCES account (account_id);
-
 ALTER TABLE proxy_assignment ADD CONSTRAINT fk_proxy_assignment_updated_by FOREIGN KEY (updated_by) REFERENCES account (account_id);
 
 GRANT INSERT, UPDATE (canceled_at, canceled_by, updated_at, updated_by, version) ON groupware.proxy_assignment TO 'GW_APP'@'%';

@@ -29,5 +29,3 @@ ADD CONSTRAINT fk_approval_rule_created_by FOREIGN KEY (created_by) REFERENCES a
 ADD CONSTRAINT fk_approval_rule_updated_by FOREIGN KEY (updated_by) REFERENCES account (account_id);
 
 GRANT INSERT, UPDATE (end_date, updated_at, updated_by, version) ON groupware.approval_rule TO 'GW_APP'@'%';
-
--- [확인용] show tables;

@@ -40,7 +40,7 @@ CREATE TABLE document (
 	CONSTRAINT ck_document_not_empty CHECK (title <> '' AND document_no <> '')
 ) ENGINE = InnoDB;
 
--- FK는 모두 다른 테이블을 가리키므로 ALTER (13-19 ⑫ B). ON DELETE·ON UPDATE 없음
+-- FK
 ALTER TABLE document
 ADD CONSTRAINT fk_document_form_version FOREIGN KEY (form_version_id) REFERENCES form_version (form_version_id),
 ADD CONSTRAINT fk_document_drafter_employee FOREIGN KEY (drafter_employee_id) REFERENCES employee (employee_id),
@@ -50,14 +50,4 @@ ADD CONSTRAINT fk_document_current_handler_employee FOREIGN KEY (current_handler
 ADD CONSTRAINT fk_document_created_by FOREIGN KEY (created_by) REFERENCES account (account_id),
 ADD CONSTRAINT fk_document_updated_by FOREIGN KEY (updated_by) REFERENCES account (account_id);
 
--- [나중에 실행] 문서 → 지금 회차의 버전 (확정 T1, 작성자 결정 2026-11-29 (가))
--- 언제 주석을 푸나: document_version 테이블을 PRIMARY KEY (document_id, submission_round)로 만든 뒤.
---   (부모 쪽 두 칸이 PK나 UNIQUE가 아니면 MySQL 8.4 이후 ERROR 6125. document_version은 이 두 칸이 PK라 따로 UNIQUE가 필요 없음, 확정 A2·T1)
--- 풀기 전에 확인: SELECT COUNT(*) FROM document WHERE submission_round IS NOT NULL; 이 0이어야 함
---   (회차가 채워진 문서가 남아 있으면 그 버전이 없어 ERROR 1452로 FK가 걸리지 않음)
--- 이 문장은 document_version.sql에도 옮겨 적어, 그 파일을 실행할 때 함께 실행함
--- ALTER TABLE document
--- ADD CONSTRAINT fk_document_current_version FOREIGN KEY (document_id, submission_round) REFERENCES document_version (document_id, submission_round);
-
--- 바뀌지 않는 칸(document_id, drafter_employee_id, created_at, created_by)은 UPDATE 권한에서 뺌
 GRANT INSERT, UPDATE (document_status, form_version_id, title, draft_department_id, managing_department_id, current_handler_employee_id, disclosure_scope_type, urgent, submission_round, working_content, working_saved_at, last_submitted_at, document_no, completed_at, updated_at, updated_by, version) ON groupware.document TO 'GW_APP'@'%';

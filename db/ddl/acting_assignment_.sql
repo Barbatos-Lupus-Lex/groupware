@@ -20,13 +20,9 @@ CREATE TABLE acting_assignment (
 ) ENGINE = InnoDB;
 
 ALTER TABLE acting_assignment ADD CONSTRAINT fk_acting_assignment_department FOREIGN KEY (department_id) REFERENCES department (department_id);
-
 ALTER TABLE acting_assignment ADD CONSTRAINT fk_acting_assignment_employee FOREIGN KEY (acting_employee_id) REFERENCES employee (employee_id);
-
 ALTER TABLE acting_assignment ADD CONSTRAINT fk_acting_assignment_canceled_by FOREIGN KEY (canceled_by) REFERENCES account (account_id);
-
 ALTER TABLE acting_assignment ADD CONSTRAINT fk_acting_assignment_created_by FOREIGN KEY (created_by) REFERENCES account (account_id);
-
 ALTER TABLE acting_assignment ADD CONSTRAINT fk_acting_assignment_updated_by FOREIGN KEY (updated_by) REFERENCES account (account_id);
 
 GRANT INSERT, UPDATE (confirmed_at, canceled_at, canceled_by, updated_at, updated_by, version) ON groupware.acting_assignment TO 'GW_APP'@'%';

@@ -22,9 +22,3 @@ ALTER TABLE reorganization
 ADD CONSTRAINT fk_reorganization_created_by FOREIGN KEY (created_by) REFERENCES account (account_id);
 
 GRANT INSERT, UPDATE (applied_at) ON groupware.reorganization TO 'GW_APP'@'%';
-
--- [확인용] SHOW TABLES;
--- [확인용] SHOW INDEX FROM department;
-
--- [확인용] DELETE FROM reorganization;
--- [확인용] SELECT COUNT(*) FROM reorganization;

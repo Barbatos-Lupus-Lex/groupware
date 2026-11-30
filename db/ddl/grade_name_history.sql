@@ -20,7 +20,3 @@ ADD CONSTRAINT fk_grade_name_history_grade FOREIGN KEY (grade_id) REFERENCES gra
 ADD CONSTRAINT fk_grade_name_history_created_by FOREIGN KEY (created_by) REFERENCES account (account_id);
 
 GRANT INSERT, UPDATE (end_date) ON groupware.grade_name_history TO 'GW_APP'@'%';
-
--- [확인용] SHOW TABLES;
-
--- [확인용] SHOW INDEX FROM grade_name_history;

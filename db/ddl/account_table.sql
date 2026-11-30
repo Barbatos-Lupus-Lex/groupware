@@ -31,15 +31,3 @@ CREATE TABLE account(
 ) ENGINE = InnoDB;
 
 GRANT INSERT, UPDATE ON groupware.account TO 'GW_APP'@'%';
-
--- [확인용] SHOW CREATE TABLE account;
-
--- [확인용] SHOW INDEX FROM account;
-
--- [확인용] SHOW GRANTS;
-
--- [확인용] SELECT * FROM account;
-
--- [확인용] SELECT COUNT(*) FROM account;
-
--- [확인용] DROP TABLE account;

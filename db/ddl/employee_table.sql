@@ -39,9 +39,4 @@ ADD CONSTRAINT fk_account_employee FOREIGN KEY (employee_id) REFERENCES employee
 
 GRANT INSERT, UPDATE ON groupware.employee TO 'GW_APP'@'%';
 
--- [확인용] SHOW CREATE TABLE employee;
-
--- [확인용] SHOW INDEX FROM employee;
-
--- [확인용] SHOW CREATE TABLE account;
 

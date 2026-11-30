@@ -8,7 +8,6 @@ CREATE TABLE document_history (
 	reason VARCHAR(1000) NULL,
 	created_at DATETIME(6) NOT NULL,
 	created_by BIGINT NOT NULL,
-	-- INDEX: 변경이력 탭 + document FK, 세 컬럼 FK + 두 컬럼 FK
 	KEY ix_document_history_document (document_id, created_at),
 	KEY ix_document_history_approval_line (document_id, submission_round, step),
 	-- CHECK

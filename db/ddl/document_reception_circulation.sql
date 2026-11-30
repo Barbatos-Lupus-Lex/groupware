@@ -1,10 +1,10 @@
 CREATE TABLE document_reception_circulation (
 	document_reception_circulation_id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
 	document_reception_id BIGINT NOT NULL,
-	target_employee_id BIGINT NOT NULL,           -- 공람 대상 사원
-	confirmed_at DATETIME(6) NULL,                -- 비면 아직 안 봄
-	created_at DATETIME(6) NOT NULL,              -- 지정 시각
-	created_by BIGINT NOT NULL,                   -- 지정한 계정(담당자)
+	target_employee_id BIGINT NOT NULL,
+	confirmed_at DATETIME(6) NULL,
+	created_at DATETIME(6) NOT NULL,
+	created_by BIGINT NOT NULL,
 	updated_at DATETIME(6) NOT NULL,
 	updated_by BIGINT NOT NULL,
 	-- UNIQUE: 같은 수신에 같은 사람을 두 번 지정하지 않음. 수신 FK도 이 인덱스가 받침

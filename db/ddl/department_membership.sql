@@ -28,14 +28,3 @@ ADD CONSTRAINT fk_department_membership_created_by FOREIGN KEY (created_by) REFE
 ADD CONSTRAINT fk_department_membership_updated_by FOREIGN KEY (updated_by) REFERENCES account (account_id);
 
 GRANT INSERT, UPDATE (end_date, end_appointment_id, updated_at, updated_by, version) ON groupware.department_membership TO 'GW_APP'@'%';
-
--- [확인용] SHOW TABLES;
-
--- [확인용] SHOW INDEX FROM department_membership;
-
--- [확인용] SELECT CONSTRAINT_NAME, COLUMN_NAME, REFERENCED_TABLE_NAME, REFERENCED_COLUMN_NAME
--- [확인용] FROM information_schema.KEY_COLUMN_USAGE
--- [확인용] WHERE TABLE_SCHEMA = 'groupware'
--- [확인용]   AND TABLE_NAME = 'department_membership'
--- [확인용]   AND REFERENCED_TABLE_NAME IS NOT NULL
--- [확인용] ORDER BY CONSTRAINT_NAME;
