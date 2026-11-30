@@ -8,7 +8,7 @@ CREATE TABLE document_view_log (
 	role_activation_id BIGINT NULL,
 	created_at DATETIME(6) NOT NULL,
 	created_by BIGINT NOT NULL,
-    --CHECK
+    -- CHECK
 	CONSTRAINT ck_document_view_log_route_type CHECK (view_route_type IN ('NORMAL', 'ADMIN', 'TERMINATED_EMPLOYEE_DATA')),
 	CONSTRAINT ck_document_view_log_action_type CHECK (view_action_type IN ('VIEW', 'DOWNLOAD')),
 	CONSTRAINT ck_document_view_log_basis_type CHECK (access_basis_type IN ('DRAFTER', 'APPROVAL_LINE', 'PROXY', 'REFERENCE', 'RECEPTION', 'CIRCULATION', 'DISCLOSURE_DEPARTMENT', 'DISCLOSURE_ALL', 'ADMIN_JIT', 'COMPANY_HEAD')),

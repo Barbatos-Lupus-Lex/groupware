@@ -13,10 +13,10 @@ CREATE TABLE role_grant (
 	updated_at DATETIME(6) NOT NULL,
 	updated_by BIGINT NOT NULL,
 	version INT NOT NULL,
-    --UNIQUE
+    -- UNIQUE
 	UNIQUE KEY ux_role_grant_active ((CASE WHEN revoked_at IS NULL THEN account_id END), (CASE WHEN revoked_at IS NULL THEN role_id END)),
 	UNIQUE KEY ux_role_grant_id_account (role_grant_id, account_id),
-    --CHECK
+    -- CHECK
 	CONSTRAINT ck_role_grant_type CHECK (grant_type IN ('NORMAL', 'SOLE_ADMIN_SELF')),
 	CONSTRAINT ck_role_grant_reason CHECK (TRIM(reason) <> ''),
 	CONSTRAINT ck_role_grant_revoke_reason CHECK (revoke_reason IS NULL OR TRIM(revoke_reason) <> ''),

@@ -5,7 +5,7 @@ CREATE TABLE document_reference (
 	reference_employee_id BIGINT NOT NULL,
 	created_at DATETIME(6) NOT NULL,
 	created_by BIGINT NOT NULL,
-    --UNIQUE
+    -- UNIQUE
 	UNIQUE KEY ux_document_reference_target (document_id, submission_round, reference_employee_id)
 ) ENGINE = InnoDB;
 
