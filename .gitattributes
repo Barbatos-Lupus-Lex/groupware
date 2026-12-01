@@ -4,11 +4,13 @@
 
 # Files used on the Linux server: always LF, even on Windows
 # 리눅스 서버에서 실행·사용하는 파일: PC에서도 항상 LF
-*.sh    text eol=lf
-*.yaml  text eol=lf
-*.yml   text eol=lf
-*.sql   text eol=lf
-mvnw    text eol=lf
+*.sh          text eol=lf
+*.yaml        text eol=lf
+*.yml         text eol=lf
+*.sql         text eol=lf
+mvnw          text eol=lf
+Dockerfile    text eol=lf
+.dockerignore text eol=lf
 
 # Windows-only files: CRLF
 # Windows에서만 쓰는 파일: CRLF
