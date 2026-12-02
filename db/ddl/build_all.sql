@@ -825,7 +825,7 @@ ADD CONSTRAINT fk_numbering_updated_by FOREIGN KEY (updated_by) REFERENCES accou
 
 GRANT INSERT, UPDATE (next_number, updated_at, updated_by) ON groupware.numbering TO 'GW_APP'@'%';
 
-create table organization_chart_version(
+CREATE TABLE organization_chart_version (
 	organization_chart_version_id BIGINT NOT NULL PRIMARY KEY,
 	current_version BIGINT NOT NULL,
 	updated_at DATETIME(6) NOT NULL,

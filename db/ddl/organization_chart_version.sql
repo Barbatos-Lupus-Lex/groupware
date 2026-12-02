@@ -1,4 +1,4 @@
-create table organization_chart_version(
+CREATE TABLE organization_chart_version (
 	organization_chart_version_id BIGINT NOT NULL PRIMARY KEY,
 	current_version BIGINT NOT NULL,
 	updated_at DATETIME(6) NOT NULL,
