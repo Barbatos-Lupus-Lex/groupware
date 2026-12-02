@@ -11,14 +11,13 @@ CREATE TABLE grade_period (
 	updated_at DATETIME(6) NOT NULL,
 	updated_by BIGINT NOT NULL,
 	version INT NOT NULL,
-	-- UNIQUE KEY / INDEX
+
 	UNIQUE KEY ux_grade_period_end_date_null ((CASE WHEN end_date IS NULL THEN employee_id END)),
 	KEY ix_grade_period_employee (employee_id, start_date),
-	-- CHECK
+
 	CONSTRAINT ck_grade_period_date_range CHECK (end_date >= start_date),
 	CONSTRAINT ck_grade_period_end_appointment CHECK (end_appointment_id IS NULL OR end_date IS NOT NULL)
 ) ENGINE = InnoDB;
-
 
 ALTER TABLE grade_period
 ADD CONSTRAINT fk_grade_period_employee FOREIGN KEY (employee_id) REFERENCES employee (employee_id),
@@ -29,5 +28,3 @@ ADD CONSTRAINT fk_grade_period_created_by FOREIGN KEY (created_by) REFERENCES ac
 ADD CONSTRAINT fk_grade_period_updated_by FOREIGN KEY (updated_by) REFERENCES account (account_id);
 
 GRANT INSERT, UPDATE (end_date, end_appointment_id, updated_at, updated_by, version) ON groupware.grade_period TO 'GW_APP'@'%';
-
-

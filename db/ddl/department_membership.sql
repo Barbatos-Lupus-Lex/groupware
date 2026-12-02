@@ -11,10 +11,10 @@ CREATE TABLE department_membership (
 	updated_at DATETIME(6) NOT NULL,
 	updated_by BIGINT NOT NULL,
 	version INT NOT NULL,
-	-- UNIQUE KEY / INDEX
+
 	UNIQUE KEY ux_department_membership_end_date_null ((CASE WHEN end_date IS NULL THEN employee_id END)),
 	KEY ix_department_membership_employee (employee_id, start_date),
-	-- CHECK
+
 	CONSTRAINT ck_department_membership_date_range CHECK (end_date >= start_date),
 	CONSTRAINT ck_department_membership_end_appointment CHECK (end_appointment_id IS NULL OR end_date IS NOT NULL)
 ) ENGINE = InnoDB;

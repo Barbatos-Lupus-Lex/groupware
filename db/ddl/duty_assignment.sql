@@ -12,17 +12,16 @@ CREATE TABLE duty_assignment (
 	updated_at DATETIME(6) NOT NULL,
 	updated_by BIGINT NOT NULL,
 	version INT NOT NULL,
-	-- UNIQUE KEY / INDEX
+
 	UNIQUE KEY ux_duty_assignment_head ((CASE WHEN duty_type = 'HEAD' AND end_date IS NULL THEN department_id END)),
 	UNIQUE KEY ux_duty_assignment_deputy ((CASE WHEN duty_type = 'DEPUTY_HEAD' AND end_date IS NULL THEN department_id END)),
 	UNIQUE KEY ux_duty_assignment_end_date_null ((CASE WHEN end_date IS NULL THEN employee_id END)),
 	KEY ix_duty_assignment_employee (employee_id, start_date),
-	-- CHECK
+
 	CONSTRAINT ck_duty_assignment_type CHECK (duty_type IN ('HEAD','DEPUTY_HEAD','DOCUMENT_HANDLER')),
 	CONSTRAINT ck_duty_assignment_date_range CHECK (end_date >= start_date),
 	CONSTRAINT ck_duty_assignment_end_appointment CHECK (end_appointment_id IS NULL OR end_date IS NOT NULL)
 ) ENGINE = InnoDB;
-
 
 ALTER TABLE duty_assignment
 ADD CONSTRAINT fk_duty_assignment_department FOREIGN KEY (department_id) REFERENCES department (department_id),

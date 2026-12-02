@@ -7,15 +7,14 @@ CREATE TABLE form (
 	updated_at DATETIME(6) NOT NULL,
 	updated_by BIGINT NOT NULL,
 	version INT NOT NULL,
-	-- UNIQUE KEY
+
 	UNIQUE KEY ux_form_code (form_code),
-	-- CHECK
+
 	CONSTRAINT ck_form_code_upper CHECK (form_code = UPPER(TRIM(form_code))),
 	CONSTRAINT ck_form_active CHECK (active IN ('Y','N')),
 	CONSTRAINT ck_form_not_empty CHECK (form_code <> '')
 ) ENGINE = InnoDB;
 
--- FK
 ALTER TABLE form
 ADD CONSTRAINT fk_form_created_by FOREIGN KEY (created_by) REFERENCES account (account_id),
 ADD CONSTRAINT fk_form_updated_by FOREIGN KEY (updated_by) REFERENCES account (account_id);

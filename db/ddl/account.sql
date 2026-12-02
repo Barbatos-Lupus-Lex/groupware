@@ -17,14 +17,14 @@ CREATE TABLE account(
 	version INT NOT NULL,
 	UNIQUE KEY ux_account_system ((CASE WHEN account_type = 'SYSTEM' THEN 1 END)),
 	UNIQUE KEY ux_account_emergency ((CASE WHEN account_type = 'EMERGENCY' THEN 1 END)),
-	CONSTRAINT ux_account_login_id UNIQUE (login_id), -- UNIQUE KEY ux_account_login_id (login_id)로도 작성할 수 있다. -> 이 2가지 방법으로 작성하면 유니크 키에도 이름을 부여할 수 있다.
+	CONSTRAINT ux_account_login_id UNIQUE (login_id),
 	CONSTRAINT ux_account_employee UNIQUE (employee_id),
 	CONSTRAINT ck_account_type CHECK (account_type IN ('REGULAR', 'EMERGENCY','SYSTEM')),
 	CONSTRAINT ck_account_login_id_lower CHECK (login_id = LOWER(login_id)),
 	CONSTRAINT ck_account_employee CHECK ((account_type = 'REGULAR' AND employee_id IS NOT NULL) OR (account_type <> 'REGULAR' AND employee_id IS NULL)),
-	CONSTRAINT ck_account_secret CHECK ((account_type = 'REGULAR' AND password_hash  IS NOT NULL AND recovery_code_hash IS NULL) 
+	CONSTRAINT ck_account_secret CHECK ((account_type = 'REGULAR' AND password_hash  IS NOT NULL AND recovery_code_hash IS NULL)
 									OR (account_type = 'EMERGENCY' AND password_hash IS NOT NULL AND recovery_code_hash  IS NOT NULL)
-									OR (account_type = 'SYSTEM' AND password_hash IS NULL AND recovery_code_hash IS NULL)),								
+									OR (account_type = 'SYSTEM' AND password_hash IS NULL AND recovery_code_hash IS NULL)),
 	CONSTRAINT ck_account_not_empty CHECK (login_id <> '' AND (password_hash <> '') AND (recovery_code_hash <> '')),
 	CONSTRAINT fk_account_created_by FOREIGN KEY (created_by) REFERENCES account (account_id),
 	CONSTRAINT fk_account_updated_by FOREIGN KEY (updated_by) REFERENCES account (account_id)

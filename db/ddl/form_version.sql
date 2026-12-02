@@ -8,9 +8,9 @@ CREATE TABLE form_version (
 	disclosure_scope_type VARCHAR(30) NOT NULL,
 	created_at DATETIME(6) NOT NULL,
 	created_by BIGINT NOT NULL,
-	-- UNIQUE KEY
+
 	UNIQUE KEY ux_form_version_number (form_id, form_version_number),
-	-- CHECK
+
 	CONSTRAINT ck_form_version_name CHECK (form_name = TRIM(form_name)),
 	CONSTRAINT ck_form_version_template CHECK (JSON_VALID(template)),
 	CONSTRAINT ck_form_version_retention_years CHECK (retention_years >= 1),
@@ -18,7 +18,6 @@ CREATE TABLE form_version (
 	CONSTRAINT ck_form_version_not_empty CHECK (form_name <> '')
 ) ENGINE = InnoDB;
 
--- FK
 ALTER TABLE form_version
 ADD CONSTRAINT fk_form_version_form FOREIGN KEY (form_id) REFERENCES form (form_id),
 ADD CONSTRAINT fk_form_version_created_by FOREIGN KEY (created_by) REFERENCES account (account_id);

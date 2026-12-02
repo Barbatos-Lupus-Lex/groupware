@@ -9,15 +9,15 @@ CREATE TABLE department_history (
 	reorganization_id BIGINT NULL,
 	created_at DATETIME(6) NOT NULL,
 	created_by BIGINT NOT NULL,
-	-- UNIQUE KEY LINE
+
 	UNIQUE KEY ux_department_history_end_date_null ((CASE WHEN end_date IS NULL THEN department_id END)),
-	-- CONSTRAINT CHECK LINE
+
 	CONSTRAINT ck_department_history_date_range CHECK (end_date >= start_date),
 	CONSTRAINT ck_department_history_type CHECK (department_type IN ('COMPANY','DIVISION','OFFICE','TEAM')),
 	CONSTRAINT ck_department_history_root CHECK ((department_type = 'COMPANY' AND parent_department_id IS NULL) OR (department_type <> 'COMPANY' AND parent_department_id IS NOT NULL)),
 	CONSTRAINT ck_department_history_parent CHECK (department_id <> parent_department_id),
 	CONSTRAINT ck_department_history_reorganization CHECK (reorganization_id IS NOT NULL OR parent_department_id IS NULL),
-	-- CONSTRAINT COMMON CHECK LINE
+
 	CONSTRAINT ck_department_history_name CHECK (department_name = TRIM(department_name)),
 	CONSTRAINT ck_department_history_not_empty CHECK (department_name <> '')
 )ENGINE = InnoDB;

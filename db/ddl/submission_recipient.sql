@@ -6,7 +6,7 @@ CREATE TABLE submission_recipient (
 	recipient_employee_id BIGINT NULL,
 	created_at DATETIME(6) NOT NULL,
 	created_by BIGINT NOT NULL,
-	-- UNIQUE
+
 	UNIQUE KEY ux_submission_recipient_target (document_id, submission_round, recipient_department_id, (COALESCE(recipient_employee_id, 0)))
 ) ENGINE = InnoDB;
 

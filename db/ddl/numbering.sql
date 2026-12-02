@@ -8,9 +8,9 @@ CREATE TABLE numbering (
 	created_by BIGINT NOT NULL,
 	updated_at DATETIME(6) NOT NULL,
 	updated_by BIGINT NOT NULL,
-	-- UNIQUE
+
 	UNIQUE KEY ux_numbering_key (numbering_type, scope_id, period_year),
-	-- CHECK
+
 	CONSTRAINT ck_numbering_type CHECK (numbering_type IN ('DOCUMENT_REGISTRATION')),
 	CONSTRAINT ck_numbering_scope_id CHECK (scope_id >= 0),
 	CONSTRAINT ck_numbering_period_year CHECK (period_year = 0 OR period_year BETWEEN 1000 AND 9999),

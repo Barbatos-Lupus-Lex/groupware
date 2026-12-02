@@ -33,9 +33,13 @@ CREATE TABLE audit_log (
 ) ENGINE = InnoDB;
 
 ALTER TABLE audit_log ADD CONSTRAINT fk_audit_log_target_account FOREIGN KEY (target_account_id) REFERENCES account (account_id);
+
 ALTER TABLE audit_log ADD CONSTRAINT fk_audit_log_target_employee FOREIGN KEY (target_employee_id) REFERENCES employee (employee_id);
+
 ALTER TABLE audit_log ADD CONSTRAINT fk_audit_log_role_activation FOREIGN KEY (role_activation_id) REFERENCES role_activation (role_activation_id);
+
 ALTER TABLE audit_log ADD CONSTRAINT fk_audit_log_actual_user FOREIGN KEY (actual_user_employee_id) REFERENCES employee (employee_id);
+
 ALTER TABLE audit_log ADD CONSTRAINT fk_audit_log_created_by FOREIGN KEY (created_by) REFERENCES account (account_id);
 
 GRANT INSERT ON groupware.audit_log TO 'GW_APP'@'%';

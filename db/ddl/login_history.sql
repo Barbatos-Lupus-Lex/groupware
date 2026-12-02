@@ -9,7 +9,6 @@ CREATE TABLE login_history (
 	created_at DATETIME(6) NOT NULL,
 	INDEX ix_login_history_created_at (created_at),
 	INDEX ix_login_history_account (account_id, created_at),
-    -- CHECK
 	CONSTRAINT ck_login_history_event_type CHECK (login_event_type IN ('SUCCESS', 'FAILURE', 'LOGOUT', 'TIMEOUT', 'FORCED_END')),
 	CONSTRAINT ck_login_history_failure_type CHECK (login_failure_type IN ('UNKNOWN_ID', 'WRONG_PASSWORD', 'WRONG_RECOVERY_CODE', 'LOCKED', 'TERMINATED', 'NOT_YET_JOINED', 'SYSTEM_ACCOUNT')),
 	CONSTRAINT ck_login_history_failure CHECK ((login_failure_type IS NOT NULL) = (login_event_type = 'FAILURE')),
@@ -21,5 +20,4 @@ CREATE TABLE login_history (
 ) ENGINE = InnoDB;
 ALTER TABLE login_history ADD CONSTRAINT fk_login_history_account FOREIGN KEY (account_id) REFERENCES account (account_id);
 ALTER TABLE login_history ADD CONSTRAINT fk_login_history_actual_user FOREIGN KEY (actual_user_employee_id) REFERENCES employee (employee_id);
-
 GRANT INSERT ON groupware.login_history TO 'GW_APP'@'%';

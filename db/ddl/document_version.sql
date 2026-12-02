@@ -13,9 +13,9 @@ CREATE TABLE document_version (
 	drafter_duty_name VARCHAR(100) NULL,
 	created_at DATETIME(6) NOT NULL,
 	created_by BIGINT NOT NULL,
-	-- PK(복합 pk)
+
 	PRIMARY KEY (document_id, submission_round),
-	-- CHECK
+
 	CONSTRAINT ck_document_version_submission_round CHECK (submission_round >= 1),
 	CONSTRAINT ck_document_version_content CHECK (JSON_VALID(content)),
 	CONSTRAINT ck_document_version_renderer_version CHECK (renderer_version REGEXP '^R[1-9][0-9]*$'),
