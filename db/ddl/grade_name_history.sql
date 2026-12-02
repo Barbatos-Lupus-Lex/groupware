@@ -6,12 +6,12 @@ CREATE TABLE grade_name_history (
 	end_date DATE NULL,
 	created_at DATETIME(6) NOT NULL,
 	created_by BIGINT NOT NULL,
-	-- UNIQUE KEY LINE
+
 	UNIQUE KEY ux_grade_name_history_end_date_null ((CASE WHEN end_date IS NULL THEN grade_id END)),
-	-- CONSTRAINT CHECK LINE
+
 	CONSTRAINT ck_grade_name_history_name CHECK (grade_name = TRIM(grade_name )),
 	CONSTRAINT ck_grade_name_history_date_range CHECK (end_date >= start_date),
-	-- CONSTRAINT COMMON CHECK LINE
+
 	CONSTRAINT ck_grade_name_history_not_empty CHECK (grade_name <> '')
 ) ENGINE = InnoDB;
 

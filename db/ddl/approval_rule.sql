@@ -12,9 +12,9 @@ CREATE TABLE approval_rule (
 	updated_at DATETIME(6) NOT NULL,
 	updated_by BIGINT NOT NULL,
 	version INT NOT NULL,
-	-- INDEX
+
 	KEY ix_approval_rule_form (form_id, start_date),
-	-- CHECK
+
 	CONSTRAINT ck_approval_rule_condition_type CHECK (rule_condition_type IN ('NONE','DAYS','AMOUNT')),
 	CONSTRAINT ck_approval_rule_condition CHECK ((rule_condition_type = 'NONE') = (condition_min_value IS NULL) AND (rule_condition_type <> 'NONE' OR condition_max_value IS NULL)),
 	CONSTRAINT ck_approval_rule_min_value CHECK (condition_min_value >= 0),

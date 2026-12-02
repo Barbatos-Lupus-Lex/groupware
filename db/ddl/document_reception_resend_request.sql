@@ -12,10 +12,11 @@ CREATE TABLE document_reception_resend_request (
 	created_by BIGINT NOT NULL,
 	updated_at DATETIME(6) NOT NULL,
 	updated_by BIGINT NOT NULL,
-	-- UNIQUE
+
 	UNIQUE KEY ux_document_reception_resend_request_active ((CASE WHEN resend_status IN ('REQUESTED', 'APPROVED') THEN returned_reception_id END)),
+
 	UNIQUE KEY ux_document_reception_resend_request_new_reception (new_reception_id),
-	-- CHECK
+
 	CONSTRAINT ck_document_reception_resend_request_status CHECK (resend_status IN ('REQUESTED', 'APPROVED', 'REJECTED')),
 	CONSTRAINT ck_document_reception_resend_request_processed CHECK (((resend_status = 'REQUESTED') = (approver_employee_id IS NULL)) AND ((resend_status = 'REQUESTED') = (processed_at IS NULL))),
 	CONSTRAINT ck_document_reception_resend_request_approved CHECK ((resend_status = 'APPROVED') = (new_reception_id IS NOT NULL)),
@@ -32,5 +33,3 @@ ADD CONSTRAINT fk_document_reception_resend_request_created_by FOREIGN KEY (crea
 ADD CONSTRAINT fk_document_reception_resend_request_updated_by FOREIGN KEY (updated_by) REFERENCES account (account_id);
 
 GRANT INSERT, UPDATE (resend_status, approver_employee_id, processed_at, new_reception_id, updated_at, updated_by) ON groupware.document_reception_resend_request TO 'GW_APP'@'%';
-
-

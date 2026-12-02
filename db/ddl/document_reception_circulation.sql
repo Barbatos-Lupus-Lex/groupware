@@ -7,7 +7,7 @@ CREATE TABLE document_reception_circulation (
 	created_by BIGINT NOT NULL,
 	updated_at DATETIME(6) NOT NULL,
 	updated_by BIGINT NOT NULL,
-	-- UNIQUE: 같은 수신에 같은 사람을 두 번 지정하지 않음. 수신 FK도 이 인덱스가 받침
+
 	UNIQUE KEY ux_document_reception_circulation_target (document_reception_id, target_employee_id)
 ) ENGINE = InnoDB;
 

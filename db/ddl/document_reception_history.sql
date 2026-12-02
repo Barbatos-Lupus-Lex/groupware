@@ -7,9 +7,9 @@ CREATE TABLE document_reception_history (
 	reason VARCHAR(1000) NULL,
 	created_at DATETIME(6) NOT NULL,
 	created_by BIGINT NOT NULL,
-	-- UNIQUE
+
 	UNIQUE KEY ux_document_reception_history_handed_back ((CASE WHEN reception_event_type = 'HANDED_BACK' THEN document_reception_id END), (CASE WHEN reception_event_type = 'HANDED_BACK' THEN business_actor_employee_id END)),
-	-- CHECK
+
 	CONSTRAINT ck_document_reception_history_event_type CHECK (reception_event_type IN ('ACCEPTED', 'HANDED_BACK', 'ACCEPT_CANCELED', 'RETURNED', 'ADMIN_RETURNED', 'ADMIN_ASSIGNED')),
 	CONSTRAINT ck_document_reception_history_handler CHECK ((handler_employee_id IS NOT NULL) = (reception_event_type IN ('ACCEPTED', 'ADMIN_ASSIGNED'))),
 	CONSTRAINT ck_document_reception_history_reason CHECK (reception_event_type NOT IN ('RETURNED', 'HANDED_BACK', 'ADMIN_RETURNED') OR reason IS NOT NULL),

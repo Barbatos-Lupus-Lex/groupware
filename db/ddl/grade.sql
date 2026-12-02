@@ -8,12 +8,12 @@ CREATE TABLE grade (
 	updated_at DATETIME(6) NOT NULL,
 	updated_by BIGINT NOT NULL,
 	version INT NOT NULL,
-	-- UNIQUE KEY LINE
+
 	UNIQUE KEY ux_grade_name ((CASE WHEN active = 'Y' THEN grade_name END)),
-	-- CONSTRAINT CHECK LINE
+
 	CONSTRAINT ck_grade_name CHECK (grade_name = TRIM(grade_name)),
 	CONSTRAINT ck_grade_active CHECK (active IN ('Y','N')),
-	-- CONSTRAINT COMMON CHECK LINE
+
 	CONSTRAINT ck_grade_not_empty CHECK (grade_name <> '')
 ) ENGINE = InnoDB;
 

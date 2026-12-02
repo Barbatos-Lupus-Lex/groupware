@@ -3,7 +3,7 @@ create table organization_chart_version(
 	current_version BIGINT NOT NULL,
 	updated_at DATETIME(6) NOT NULL,
 	updated_by BIGINT NOT NULL,
-	-- CONSTRAINT CHECK LINE
+
 	CONSTRAINT ck_organization_chart_version_single CHECK (organization_chart_version_id = 1),
 	CONSTRAINT ck_organization_chart_version_current CHECK (current_version >= 0)
 ) ENGINE = InnoDB;

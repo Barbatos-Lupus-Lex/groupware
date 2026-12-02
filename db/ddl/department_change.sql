@@ -15,13 +15,13 @@ CREATE TABLE department_change (
 	created_at DATETIME(6) NOT NULL,
 	created_by BIGINT NOT NULL,
 	reverted_department_change_id BIGINT NULL,
-	-- UNIQUE KEY LINE
-	UNIQUE KEY ux_department_change_reverted (reverted_department_change_id), -- 유니크 키로 설정한 이유 : 부서 폐지 한건은 한 번만 되돌릴 수 있다.
-	-- CONSTRAINT CHECK LINE
+
+	UNIQUE KEY ux_department_change_reverted (reverted_department_change_id),
+
 	CONSTRAINT ck_department_change_type CHECK (department_change_type IN ('CREATE','CHANGE_PARENT','RENAME','CHANGE_TYPE','ABOLISH','RESTORE','REORDER')),
 	CONSTRAINT ck_department_change_department_type CHECK (department_type IN ('COMPANY','DIVISION','OFFICE','TEAM')),
 	CONSTRAINT ck_department_change_new_department_type CHECK (new_department_type IN ('COMPANY','DIVISION','OFFICE','TEAM')),
-	-- CONSTRAINT CHECK LINE 
+
 	CONSTRAINT ck_department_change_previous_parent_by_type CHECK ((previous_parent_department_id IS NOT NULL) = (department_change_type = 'CHANGE_PARENT')),
 	CONSTRAINT ck_department_change_new_parent_by_type CHECK ((new_parent_department_id IS NOT NULL) = (department_change_type IN ('CREATE','CHANGE_PARENT'))),
 	CONSTRAINT ck_department_change_previous_name_by_type CHECK ((previous_department_name IS NOT NULL) = (department_change_type = 'RENAME')),
@@ -33,10 +33,10 @@ CREATE TABLE department_change (
 	CONSTRAINT ck_department_change_reverted_by_type CHECK ((reverted_department_change_id IS NOT NULL) = (department_change_type = 'RESTORE')),
 	CONSTRAINT ck_department_change_parent CHECK (new_parent_department_id <> target_department_id),
 	CONSTRAINT ck_department_change_successor CHECK (successor_department_id <> target_department_id),
-	-- CONSTRAINT COMMON CHECK LINE
+
 	CONSTRAINT ck_department_change_name CHECK (new_department_name = TRIM(new_department_name)),
 	CONSTRAINT ck_department_change_not_empty CHECK (previous_department_name <> '' AND new_department_name <> '' AND memo <> ''),
-	-- CONSTRAINT FOREIGN KEY (자기 참조만 CREATE 안, 13-19 ⑫ B)
+
 	CONSTRAINT fk_department_change_reverted_department_change FOREIGN KEY (reverted_department_change_id) REFERENCES department_change (department_change_id)
 )ENGINE = InnoDB;
 

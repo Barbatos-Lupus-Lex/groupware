@@ -15,15 +15,15 @@ CREATE TABLE approval_line (
 	signer_grade_name VARCHAR(100) NULL,
 	signer_duty_name VARCHAR(100) NULL,
 	created_at DATETIME(6) NOT NULL,
-	created_by BIGINT NOT NULL, 
+	created_by BIGINT NOT NULL,
 	updated_at DATETIME(6) NOT NULL,
 	updated_by BIGINT NOT NULL,
-	-- 복합PK
+
 	PRIMARY KEY (document_id, submission_round, step),
-	-- UNIQUE KEY / INDEX
+
 	UNIQUE KEY ux_approval_line_current ((CASE WHEN approval_line_status = 'CURRENT' THEN document_id END)),
 	KEY ix_approval_line_approver (approver_employee_id, approval_line_status, arrived_at),
-	-- CHECK
+
 	CONSTRAINT ck_approval_line_step CHECK (step >= 1),
 	CONSTRAINT ck_approval_line_status CHECK (approval_line_status IN ('WAITING','CURRENT','APPROVED','REJECTED','STOPPED')),
 	CONSTRAINT ck_approval_line_process_type CHECK (approval_process_type IN ('SELF','DELEGATED','PROXY','ACTING','VACANCY','ADMIN_CHANGE')),
