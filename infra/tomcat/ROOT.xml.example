@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 서버용 견본. /opt/gw/tomcat/ROOT.xml로 복사해 password만 채운다. 이 파일에 진짜 비밀번호를 적지 않는다. -->
+<Context>
+    <Resource name="jdbc/groupware"
+              auth="Container"
+              type="javax.sql.DataSource"
+              driverClassName="com.mysql.cj.jdbc.Driver"
+              url="jdbc:mysql://db:3306/groupware?sslMode=REQUIRED"
+              username="GW_APP"
+              password="__GW_APP_PASSWORD__"
+              maxTotal="10"
+              maxIdle="10"
+              maxWaitMillis="5000" />
+</Context>
