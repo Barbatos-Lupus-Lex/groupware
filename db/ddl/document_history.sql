@@ -1,21 +1,22 @@
 CREATE TABLE document_history (
-	document_history_id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
-	document_id BIGINT NOT NULL,
-	submission_round INT NOT NULL,
-	step INT NULL,
-	document_event_type VARCHAR(30) NOT NULL,
-	business_actor_employee_id BIGINT NOT NULL,
-	reason VARCHAR(1000) NULL,
-	created_at DATETIME(6) NOT NULL,
-	created_by BIGINT NOT NULL,
+    document_history_id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    document_id BIGINT NOT NULL,
+    submission_round INT NOT NULL,
+    step INT NULL,
+    document_event_type VARCHAR(30) NOT NULL,
+    business_actor_employee_id BIGINT NOT NULL,
+    session_login_history_id BIGINT NOT NULL,
+    reason VARCHAR(1000) NULL,
+    created_at DATETIME(6) NOT NULL,
+    created_by BIGINT NOT NULL,
 
-	KEY ix_document_history_document (document_id, created_at),
-	KEY ix_document_history_approval_line (document_id, submission_round, step),
+    KEY ix_document_history_document (document_id, created_at),
+    KEY ix_document_history_approval_line (document_id, submission_round, step),
 
-	CONSTRAINT ck_document_history_event_type CHECK (document_event_type IN ('SUBMITTED','APPROVED','FINAL_APPROVED','REJECTED','WITHDRAWN','RESUBMITTED')),
-	CONSTRAINT ck_document_history_step CHECK ((document_event_type IN ('APPROVED','FINAL_APPROVED','REJECTED')) = (step IS NOT NULL)),
-	CONSTRAINT ck_document_history_resubmitted_round CHECK (document_event_type <> 'RESUBMITTED' OR submission_round >= 2),
-	CONSTRAINT ck_document_history_not_empty CHECK (reason <> '')
+    CONSTRAINT ck_document_history_event_type CHECK (document_event_type IN ('SUBMITTED','APPROVED','FINAL_APPROVED','REJECTED','WITHDRAWN','RESUBMITTED')),
+    CONSTRAINT ck_document_history_step CHECK ((document_event_type IN ('APPROVED','FINAL_APPROVED','REJECTED')) = (step IS NOT NULL)),
+    CONSTRAINT ck_document_history_resubmitted_round CHECK (document_event_type <> 'RESUBMITTED' OR submission_round >= 2),
+    CONSTRAINT ck_document_history_not_empty CHECK (reason <> '')
 ) ENGINE = InnoDB;
 
 ALTER TABLE document_history
