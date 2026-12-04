@@ -5,3 +5,5 @@ spring:
 mybatis:
   configuration:
     jdbc-type-for-null: 'NULL'
+    map-underscore-to-camel-case: true
+    arg-name-based-constructor-auto-mapping: true
