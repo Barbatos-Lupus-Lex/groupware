@@ -1,0 +1,11 @@
+spring:
+  config:
+    import: optional:file:./test-secrets.yaml
+  autoconfigure:
+    exclude: org.springframework.boot.jdbc.autoconfigure.JndiDataSourceAutoConfiguration
+  datasource:
+    url: jdbc:mysql://localhost:3307/groupware?sslMode=REQUIRED
+    username: GW_APP
+    password: ${GW_APP_PASSWORD}
+    hikari:
+      connection-init-sql: SET SESSION innodb_lock_wait_timeout = 3
