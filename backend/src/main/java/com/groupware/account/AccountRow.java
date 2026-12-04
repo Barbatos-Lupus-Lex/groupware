@@ -20,4 +20,12 @@ record AccountRow(
         Objects.requireNonNull(accountType, "accountType");
     }
 
+    // 자동 toString은 해시를 그대로 찍으므로, 해시는 값 대신 있는지만 보이게 하기 위해 오버라이드 함
+    @Override
+    public String toString() {
+        return "AccountRow[accountId=" + accountId
+                + ", accountType=" + accountType
+                + ", passwordHash=" + (passwordHash == null ? "null" : "****") + "]";
+    }
+
 }
