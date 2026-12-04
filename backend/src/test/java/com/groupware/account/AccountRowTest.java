@@ -24,7 +24,7 @@ class AccountRowTest {
     }
 
     @Test
-    @DisplayName("password_hash가 Null이어도 AccoutnRow를 만들 수 있다. - SYSTEM계정은")
+    @DisplayName("SYSTEM 계정처럼 password_hash가 Null이어도 AccountRow를 만들 수 있다.")
     void allowNullPasswordHash() {
         AccountRow row = new AccountRow(1L, AccountType.SYSTEM, null);
         assertThat(row.passwordHash()).isNull();
