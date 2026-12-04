@@ -9,3 +9,7 @@ spring:
     password: ${GW_APP_PASSWORD}
     hikari:
       connection-init-sql: SET SESSION innodb_lock_wait_timeout = 3
+
+logging:
+  level:
+    com.groupware: DEBUG
