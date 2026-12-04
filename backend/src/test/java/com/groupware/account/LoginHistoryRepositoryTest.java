@@ -9,7 +9,6 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -39,34 +38,32 @@ public class LoginHistoryRepositoryTest {
         Long id = loginHistoryRepository.save(history);
 
         assertThat(id).isNotNull().isPositive();
-        Map<String, Object> saved = findById(id);
-        assertThat(saved.get("account_id")).isEqualTo(systemAccountId);
-        assertThat(saved.get("login_event_type")).isEqualTo("SUCCESS");
-        assertThat(saved.get("login_filure_type")).isNull();
+        SavedLoginHistory saved = SavedLoginHistory.findById(jdbcTemplate, id);
+        assertThat(saved.accountId()).isEqualTo(systemAccountId);
+        assertThat(saved.loginEventType()).isEqualTo("SUCCESS");
+        assertThat(saved.loginFailureType()).isNull();
+        assertThat(saved.ipAddress()).isEqualTo(TEST_IP);
+        assertThat(saved.createdAt()).isEqualTo(TEST_TIME);
     }
 
     @Test
     @DisplayName("UNKNOWN_ID를 저장하면 account_id가 NULL로 들어간다.")
     void saveUnknownIdStoresNullAccount() {
         LoginHistory history = LoginHistory.unknownId(TEST_IP, TEST_TIME);
+
         Long id = loginHistoryRepository.save(history);
 
-        Map<String, Object> saved = findById(id);
-        assertThat(saved.get("account_id")).isNull();
-        assertThat(saved.get("login_event_type")).isEqualTo("FAILURE");
-        assertThat(saved.get("login_failure_type")).isEqualTo("UNKNOWN_ID");
-
+        SavedLoginHistory saved = SavedLoginHistory.findById(jdbcTemplate, id);
+        assertThat(saved.accountId()).isNull();
+        assertThat(saved.loginEventType()).isEqualTo("FAILURE");
+        assertThat(saved.loginFailureType()).isEqualTo("UNKNOWN_ID");
+        assertThat(saved.ipAddress()).isEqualTo(TEST_IP);
+        assertThat(saved.createdAt()).isEqualTo(TEST_TIME);
     }
 
     private Long findSystemAccountId() {
         return jdbcTemplate.queryForObject(
                 "SELECT account_id FROM account WHERE account_type = 'SYSTEM'", Long.class
-        );
-    }
-
-    private Map<String, Object> findById(Long id) {
-        return jdbcTemplate.queryForMap(
-                "SELECT account_id, login_event_type, login_failure_type FROM login_history WHERE login_history_id = ?", id
         );
     }
 }
