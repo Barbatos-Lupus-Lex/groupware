@@ -1,6 +1,7 @@
 package com.groupware.config;
 
 import com.groupware.web.ExceptionResolvingAccessDeniedHandler;
+import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -14,9 +15,9 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http, ExceptionResolvingAccessDeniedHandler accessDeniedHandler) {
         http
                 .authorizeHttpRequests(authorize -> authorize
+                        .dispatcherTypeMatchers(DispatcherType.FORWARD, DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/login").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/health", "/api/health/db").permitAll()
-                        .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated()
                 )
                 .csrf(csrf -> csrf.spa())
