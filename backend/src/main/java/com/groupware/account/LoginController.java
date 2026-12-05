@@ -16,7 +16,7 @@ public class LoginController {
 
     private final LoginService loginService;
 
-    @PostMapping("/api/login")
+    @PostMapping("/api/auth/login")
     public ResponseEntity<Void> login(@Valid @RequestBody LoginRequest loginRequest, HttpServletRequest httpServletRequest) {
         String ipAddress = httpServletRequest.getRemoteAddr();
         LoginResult loginResult = loginService.login(loginRequest.loginId(), loginRequest.password(), ipAddress);

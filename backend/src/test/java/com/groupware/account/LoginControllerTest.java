@@ -84,7 +84,7 @@ class LoginControllerTest {
     @DisplayName("JSON 형식이 깨지면 400과 INVALID_REQUEST를 돌려주고, 이력이 남지 않는다.")
     void malformedJsonReturnsBadRequest() throws Exception {
         String ip = "192.0.2.15";
-        mockMvc.perform(post("/api/login")
+        mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"loginId\": ")
                         .with(csrf())
@@ -101,7 +101,7 @@ class LoginControllerTest {
         String body = """
                 {"loginId": "%s", "password": "%s"}
                 """.formatted(loginId, password);
-        return post("/api/login")
+        return post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .with(request -> {
