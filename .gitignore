@@ -36,9 +36,11 @@ secrets/
 .env
 *.pem
 *.key
-
+# Local test DB password/ 테스트용 개발 DB 비밀번호 (PC에만 둠)
+backend/test-secrets.yaml
 ### OS ###
 # Windows thumbnail cache / Windows 미리보기 캐시
 Thumbs.db
 # macOS folder metadata / macOS 폴더 정보
 .DS_Store
+

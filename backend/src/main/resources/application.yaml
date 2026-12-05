@@ -1,3 +1,9 @@
 spring:
   datasource:
     jndi-name: java:comp/env/jdbc/groupware
+
+mybatis:
+  configuration:
+    jdbc-type-for-null: 'NULL'
+    map-underscore-to-camel-case: true
+    arg-name-based-constructor-auto-mapping: true

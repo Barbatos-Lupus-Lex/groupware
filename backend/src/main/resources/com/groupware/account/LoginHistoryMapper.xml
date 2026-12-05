@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.groupware.account.LoginHistoryMapper">
+    <insert id="insert" useGeneratedKeys="true" keyProperty="loginHistoryId">
+        INSERT INTO login_history (
+        account_id,
+        login_event_type,
+        login_failure_type,
+        ip_address,
+        created_at
+        ) VALUES (
+        #{accountId},
+        #{loginEventType},
+        #{loginFailureType},
+        #{ipAddress},
+        #{createdAt}
+        )
+    </insert>
+</mapper>
