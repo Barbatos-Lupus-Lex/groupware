@@ -1,0 +1,93 @@
+package com.groupware.account;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.annotation.Transactional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest
+@ActiveProfiles("test")
+@Transactional
+@AutoConfigureMockMvc
+class LoginControllerTest {
+
+    private static final String TEST_LOGIN_ID = "test_login";
+    // 테스트 전용. 개발 DB의 test_login 계정용
+    private static final String TEST_PASSWORD = "bananabananabanana";
+
+    private final MockMvc mockMvc;
+    private final JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    LoginControllerTest(MockMvc mockMvc, JdbcTemplate jdbcTemplate) {
+        this.mockMvc = mockMvc;
+        this.jdbcTemplate = jdbcTemplate;
+    }
+
+    @Test
+    @DisplayName("아이디와 비밀번호가 맞으면 204를 돌려준다.")
+    void loginSucceedsWithNoContent() throws Exception {
+        String ip = "192.0.2.11";
+        postLogin(TEST_LOGIN_ID, TEST_PASSWORD, ip)
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+    }
+
+    @Test
+    @DisplayName("비밀번호가 틀리면 401과 LOGIN_FAILED를 돌려주고, 이력이 1건 남는다.")
+    void wrongPasswordReturnsUnauthorized() throws Exception {
+        String ip = "192.0.2.12";
+        String wrongPs = "asdfwfffffffff";
+        postLogin(TEST_LOGIN_ID, wrongPs, ip)
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("LOGIN_FAILED"));
+
+        assertThat(countHistoriesByIp(ip)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("아이디가 비어있으면 400과 INVALID_REQUEST를 돌려주고, 이력이 남지 않는다.")
+    void blankLoginReturnsBadRequest() throws Exception {
+        String ip = "192.0.2.13";
+        String blankId = "";
+        postLogin(blankId, TEST_PASSWORD, ip)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+
+        assertThat(countHistoriesByIp(ip)).isEqualTo(0);
+    }
+
+    private ResultActions postLogin(String loginId, String password, String ip) throws Exception {
+        String body = """
+                {"loginId": "%s", "password": "%s"}
+                """.formatted(loginId, password);
+        return mockMvc.perform(post("/api/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body)
+                .with(request -> {
+                    request.setRemoteAddr(ip);
+                    return request;
+                }));
+    }
+
+
+    private Integer countHistoriesByIp(String ip) {
+       return jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM login_history WHERE ip_address = ?", Integer.class, ip
+        );
+
+    }
+
+}

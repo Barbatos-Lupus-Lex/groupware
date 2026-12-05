@@ -1,0 +1,30 @@
+package com.groupware.account;
+
+import com.groupware.common.BusinessException;
+import com.groupware.common.ErrorCode;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequiredArgsConstructor
+public class LoginController {
+
+    private final LoginService loginService;
+
+    @PostMapping("/api/login")
+    public ResponseEntity<Void> login(@Valid @RequestBody LoginRequest loginRequest, HttpServletRequest httpServletRequest) {
+        String ipAddress = httpServletRequest.getRemoteAddr();
+        LoginResult loginResult = loginService.login(loginRequest.loginId(), loginRequest.password(), ipAddress);
+        if (!loginResult.isSuccess()) {
+            throw new BusinessException(ErrorCode.LOGIN_FAILED);
+        }
+        return ResponseEntity.noContent().build();
+    }
+
+
+}
