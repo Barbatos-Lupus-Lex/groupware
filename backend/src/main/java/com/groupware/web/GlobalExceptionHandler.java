@@ -4,6 +4,9 @@ import com.groupware.common.BusinessException;
 import com.groupware.common.ErrorCode;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -24,6 +27,34 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleValidationException(MethodArgumentNotValidException exception) {
         ErrorCode errorCode = ErrorCode.INVALID_REQUEST;
         log.info("입력값 검증 실패 : code = {}", errorCode.name());
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(errorCode.getStatus(), errorCode.getMessage());
+        problemDetail.setProperty("code", errorCode.name());
+        return problemDetail;
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ProblemDetail handleUnreadableBody(HttpMessageNotReadableException exception) {
+        ErrorCode errorCode = ErrorCode.INVALID_REQUEST;
+        log.info("요청 본문 읽기 실패: code = {}", errorCode.name());
+        return toProblemDetail(errorCode);
+    }
+
+    @ExceptionHandler(CsrfException.class)
+    public ProblemDetail handleCsrfException(CsrfException csrfException) {
+        ErrorCode errorCode = ErrorCode.CSRF_TOKEN_INVALID;
+        log.warn("CSRF 검증 실패: code = {}", errorCode.name());
+        return toProblemDetail(errorCode);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ProblemDetail handleAccessDeniedException(AccessDeniedException exception) {
+        ErrorCode errorCode = ErrorCode.ACCESS_DENIED;
+        log.warn("접근 거부: code = {}", errorCode.name());
+        return toProblemDetail(errorCode);
+    }
+
+
+    private ProblemDetail toProblemDetail(ErrorCode errorCode) {
         ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(errorCode.getStatus(), errorCode.getMessage());
         problemDetail.setProperty("code", errorCode.name());
         return problemDetail;

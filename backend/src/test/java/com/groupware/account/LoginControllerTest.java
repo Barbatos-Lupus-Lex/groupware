@@ -10,9 +10,11 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -69,22 +71,53 @@ class LoginControllerTest {
         assertThat(countHistoriesByIp(ip)).isEqualTo(0);
     }
 
-    private ResultActions postLogin(String loginId, String password, String ip) throws Exception {
+    @Test
+    @DisplayName("CSRF 토큰 없이 로그인하면 403을 돌려주고, 이력이 남지 않는다.")
+    void loginWithoutCsrfTokenReturnsForbidden() throws Exception {
+        String ip = "192.0.2.14";
+        mockMvc.perform(loginRequest(TEST_LOGIN_ID, TEST_PASSWORD, ip)).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("CSRF_TOKEN_INVALID"));
+        assertThat(countHistoriesByIp(ip)).isEqualTo(0);
+    }
+
+    @Test
+    @DisplayName("JSON 형식이 깨지면 400과 INVALID_REQUEST를 돌려주고, 이력이 남지 않는다.")
+    void malformedJsonReturnsBadRequest() throws Exception {
+        String ip = "192.0.2.15";
+        mockMvc.perform(post("/api/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"loginId\": ")
+                        .with(csrf())
+                        .with(request -> {
+                            request.setRemoteAddr(ip);
+                            return request;
+                        }))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+        assertThat(countHistoriesByIp(ip)).isEqualTo(0);
+    }
+
+    private MockHttpServletRequestBuilder loginRequest(String loginId, String password, String ip) throws Exception {
         String body = """
                 {"loginId": "%s", "password": "%s"}
                 """.formatted(loginId, password);
-        return mockMvc.perform(post("/api/login")
+        return post("/api/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .with(request -> {
                     request.setRemoteAddr(ip);
                     return request;
-                }));
+                });
+
+    }
+
+    private ResultActions postLogin(String loginId, String password, String ip) throws Exception {
+        return mockMvc.perform(loginRequest(loginId, password, ip).with(csrf()));
     }
 
 
     private Integer countHistoriesByIp(String ip) {
-       return jdbcTemplate.queryForObject(
+        return jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM login_history WHERE ip_address = ?", Integer.class, ip
         );
 
