@@ -16,6 +16,7 @@ class LoginHistory {
     private final Long accountId;
     private final LoginEventType loginEventType;
     private final LoginFailureType loginFailureType;
+    private final Long sessionLoginHistoryId;
     @NonNull
     private final String ipAddress;
     @NonNull
@@ -24,7 +25,7 @@ class LoginHistory {
     static LoginHistory success(@NonNull Long accountId,
                                 String ipAddress,
                                 LocalDateTime createdAt) {
-        return new LoginHistory(accountId, LoginEventType.SUCCESS, null, ipAddress, createdAt);
+        return new LoginHistory(accountId, LoginEventType.SUCCESS, null, null ,ipAddress, createdAt);
     }
 
     static LoginHistory failure(@NonNull Long accountId,
@@ -32,10 +33,18 @@ class LoginHistory {
                                 String ipAddress,
                                 LocalDateTime createdAt
     ) {
-        return new LoginHistory(accountId, LoginEventType.FAILURE, failureType, ipAddress, createdAt);
+        return new LoginHistory(accountId, LoginEventType.FAILURE, failureType, null ,ipAddress, createdAt);
     }
 
     static LoginHistory unknownId(String ipAddress, LocalDateTime createdAt) {
-        return new LoginHistory(null, LoginEventType.FAILURE, LoginFailureType.UNKNOWN_ID, ipAddress, createdAt);
+        return new LoginHistory(null, LoginEventType.FAILURE, LoginFailureType.UNKNOWN_ID, null ,ipAddress, createdAt);
+    }
+
+    static LoginHistory logout(@NonNull Long accountId,
+                               @NonNull Long sessionLoginHistoryId,
+                               String ipAddress,
+                               LocalDateTime createdAt
+                               ) {
+        return new LoginHistory(accountId, LoginEventType.LOGOUT, null, sessionLoginHistoryId, ipAddress ,createdAt);
     }
 }
