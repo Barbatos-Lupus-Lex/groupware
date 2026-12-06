@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -41,13 +42,14 @@ public class LogoutTest {
     }
 
     @Test
-    @DisplayName("로그인한 사람이 로그아웃하면 204를 돌려주고 세션을 끝낸다.")
+    @DisplayName("로그인한 사람이 로그아웃하면 204를 돌려주고 세션을 끝내며, 세션 쿠키를 지운다.")
     void logoutInvalidatesSession() throws Exception {
         String ip = "192.0.2.20";
         MockHttpSession session = login(ip);
 
         mockMvc.perform(withIp(post(LOGOUT_URL), ip).session(session).with(csrf()))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isNoContent())
+                .andExpect(cookie().maxAge("JSESSIONID", 0));
         assertThat(session.isInvalid()).isTrue();
     }
 
