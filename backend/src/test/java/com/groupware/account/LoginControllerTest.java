@@ -1,5 +1,7 @@
 package com.groupware.account;
 
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpSession;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -7,8 +9,12 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
@@ -97,6 +103,65 @@ class LoginControllerTest {
         assertThat(countHistoriesByIp(ip)).isEqualTo(0);
     }
 
+    @Test
+    @DisplayName("로그인에 성공하면 세션에 인증된 계정(account_id, login_history_id)이 저장된다.")
+    void successfulLoginStoresAuthenticatedAccountInSession() throws Exception {
+        String ip = "192.0.2.16";
+        MvcResult result = postLogin(TEST_LOGIN_ID, TEST_PASSWORD, ip)
+                .andExpect(status().isNoContent())
+                .andReturn();
+
+        AuthenticatedAccount authenticatedAccount = authenticatedAccountIn(result);
+        assertThat(authenticatedAccount.accountId()).isEqualTo(findAccountId(TEST_LOGIN_ID));
+        assertThat(authenticatedAccount.loginHistoryId()).isEqualTo(findLoginHistoryIdByIp(ip));
+
+    }
+
+    @Test
+    @DisplayName("세션이 있는 채로 로그인하면 세션 ID가 바뀐다.")
+    void loginChangesSessionId() throws Exception {
+        String ip = "192.0.2.17";
+        MockHttpSession session = new MockHttpSession();
+        String sessionIdBeforeLogin = session.getId();
+
+        MvcResult result = mockMvc.perform(loginRequest(TEST_LOGIN_ID, TEST_PASSWORD, ip)
+                        .session(session)
+                        .with(request -> {
+                            // 실제 브라우저처럼 JSESSIONID 쿠키로 이 세션을 가리킨 요청으로 만든다
+                            request.setRequestedSessionId(sessionIdBeforeLogin);
+                            request.setRequestedSessionIdValid(true);
+                            return request;
+                        })
+                        .with(csrf()))
+                .andExpect(status().isNoContent())
+                .andReturn();
+        String sessionIdAfterLogin = result.getRequest().getSession(false).getId();
+        assertThat(sessionIdAfterLogin).isNotEqualTo(sessionIdBeforeLogin);
+    }
+
+    @Test
+    @DisplayName("로그인에 실패하면 세션을 만들지 않는다.")
+    void failedLoginCreatesNoSession() throws Exception {
+        String ip = "192.0.2.18";
+        MvcResult result = postLogin(TEST_LOGIN_ID, "WRONG-PASSWORD-VALUE", ip)
+                .andExpect(status().isUnauthorized())
+                .andReturn();
+        assertThat(result.getRequest().getSession(false)).isNull();
+    }
+
+    @Test
+    @DisplayName("로그인에 성공하면 이전 XSRF-TOKEN 쿠키를 지우는 쿠키를 내려 준다.")
+    void successfulLoginClearsXsrfTokenCookie() throws Exception {
+        String ip = "192.0.2.19";
+        mockMvc.perform(loginRequest(TEST_LOGIN_ID, TEST_PASSWORD, ip)
+                        .cookie(new Cookie("XSRF-TOKEN", "token-before-login"))
+                        .with(csrf()))
+                .andExpect(status().isNoContent())
+                .andExpect(cookie().value("XSRF-TOKEN", ""))
+                .andExpect(cookie().maxAge("XSRF-TOKEN", 0));
+    }
+
+
     private MockHttpServletRequestBuilder loginRequest(String loginId, String password, String ip) throws Exception {
         String body = """
                 {"loginId": "%s", "password": "%s"}
@@ -121,6 +186,28 @@ class LoginControllerTest {
                 "SELECT COUNT(*) FROM login_history WHERE ip_address = ?", Integer.class, ip
         );
 
+    }
+
+    private AuthenticatedAccount authenticatedAccountIn(MvcResult result) {
+        HttpSession session = result.getRequest().getSession(false);
+        assertThat(session).isNotNull();
+        SecurityContext securityContext = (SecurityContext) session.getAttribute(
+                HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY
+        );
+        assertThat(securityContext).isNotNull();
+        return (AuthenticatedAccount) securityContext.getAuthentication().getPrincipal();
+    }
+
+    private Long findAccountId(String loginId) {
+        return jdbcTemplate.queryForObject(
+                "SELECT account_id FROM account WHERE login_id=?", Long.class, loginId
+        );
+    }
+
+    private Long findLoginHistoryIdByIp(String ip) {
+        return jdbcTemplate.queryForObject(
+                "SELECT login_history_id FROM login_history WHERE ip_address =?", Long.class, ip
+        );
     }
 
 }
