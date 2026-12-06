@@ -8,12 +8,14 @@
         account_id,
         login_event_type,
         login_failure_type,
+        session_login_history_id,
         ip_address,
         created_at
         ) VALUES (
         #{accountId},
         #{loginEventType},
         #{loginFailureType},
+        #{sessionLoginHistoryId},
         #{ipAddress},
         #{createdAt}
         )

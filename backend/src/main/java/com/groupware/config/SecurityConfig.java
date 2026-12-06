@@ -1,13 +1,17 @@
 package com.groupware.config;
 
+import com.groupware.account.LogoutHistoryHandler;
 import com.groupware.web.ExceptionResolvingAccessDeniedHandler;
 import com.groupware.web.ExceptionResolvingAuthenticationEntryPoint;
 import jakarta.servlet.DispatcherType;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.context.DelegatingSecurityContextRepository;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
@@ -16,6 +20,7 @@ import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.savedrequest.NullRequestCache;
 
+@Slf4j
 @Configuration
 public class SecurityConfig {
 
@@ -24,8 +29,8 @@ public class SecurityConfig {
                                             ExceptionResolvingAccessDeniedHandler accessDeniedHandler,
                                             ExceptionResolvingAuthenticationEntryPoint authenticationEntryPoint,
                                             SecurityContextRepository securityContextRepository,
-                                            CsrfTokenRepository csrfTokenRepository
-    ) {
+                                            CsrfTokenRepository csrfTokenRepository,
+                                            LogoutHistoryHandler logoutHistoryHandler) {
         http
                 .authorizeHttpRequests(authorize -> authorize
                         .dispatcherTypeMatchers(DispatcherType.FORWARD, DispatcherType.ERROR).permitAll()
@@ -43,7 +48,14 @@ public class SecurityConfig {
                         .requestCache(new NullRequestCache()))
                 .exceptionHandling(exceptionHandling -> exceptionHandling
                         .authenticationEntryPoint(authenticationEntryPoint)
-                        .accessDeniedHandler(accessDeniedHandler));
+                        .accessDeniedHandler(accessDeniedHandler))
+                .logout(logout -> logout
+                        .logoutUrl("/api/auth/logout")
+                        .addLogoutHandler(logoutHistoryHandler)
+                        .deleteCookies("JSESSIONID")
+                        .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT))
+                );
+
         return http.build();
     }
 
