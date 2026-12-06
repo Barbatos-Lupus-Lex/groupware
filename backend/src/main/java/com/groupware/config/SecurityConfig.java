@@ -1,18 +1,23 @@
 package com.groupware.config;
 
 import com.groupware.web.ExceptionResolvingAccessDeniedHandler;
+import com.groupware.web.ExceptionResolvingAuthenticationEntryPoint;
 import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.savedrequest.NullRequestCache;
 
 @Configuration
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, ExceptionResolvingAccessDeniedHandler accessDeniedHandler) {
+    SecurityFilterChain securityFilterChain(HttpSecurity http,
+                                            ExceptionResolvingAccessDeniedHandler accessDeniedHandler,
+                                            ExceptionResolvingAuthenticationEntryPoint authenticationEntryPoint
+    ) {
         http
                 .authorizeHttpRequests(authorize -> authorize
                         .dispatcherTypeMatchers(DispatcherType.FORWARD, DispatcherType.ERROR).permitAll()
@@ -21,7 +26,10 @@ public class SecurityConfig {
                         .anyRequest().authenticated()
                 )
                 .csrf(csrf -> csrf.spa())
+                .requestCache(requestCache -> requestCache
+                        .requestCache(new NullRequestCache()))
                 .exceptionHandling(exceptionHandling -> exceptionHandling
+                        .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler));
         return http.build();
     }
