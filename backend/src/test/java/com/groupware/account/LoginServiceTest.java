@@ -3,13 +3,16 @@ package com.groupware.account;
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -21,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest
 @ActiveProfiles("test")
 @Transactional
+@MockitoSpyBean(types = PasswordEncoder.class)
 class LoginServiceTest {
 
     private static final String TEST_LOGIN_ID = "test_login";
@@ -30,14 +34,17 @@ class LoginServiceTest {
     private final JdbcTemplate jdbcTemplate;
     @Autowired
     private Clock fixedClock;
+    private final PasswordEncoder passwordEncoder;
 
     @Autowired
     LoginServiceTest(
             LoginService loginService,
-            JdbcTemplate jdbcTemplate
+            JdbcTemplate jdbcTemplate,
+            PasswordEncoder passwordEncoder
     ) {
         this.loginService = loginService;
         this.jdbcTemplate = jdbcTemplate;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @TestConfiguration
@@ -66,6 +73,7 @@ class LoginServiceTest {
         assertThat(saved.loginFailureType()).isNull();
         assertThat(saved.ipAddress()).isEqualTo(ip);
         assertThat(saved.createdAt()).isEqualTo(FIXED_NOW);
+        assertThat(countPasswordComparisons()).isEqualTo(1L);
     }
 
     @Test
@@ -95,7 +103,7 @@ class LoginServiceTest {
         assertThat(saved.loginEventType()).isEqualTo("FAILURE");
         assertThat(saved.loginFailureType()).isEqualTo("WRONG_PASSWORD");
         assertThat(saved.createdAt()).isEqualTo(FIXED_NOW);
-        
+        assertThat(countPasswordComparisons()).isEqualTo(1L);
     }
 
     @Test
@@ -115,6 +123,7 @@ class LoginServiceTest {
         assertThat(saved.loginFailureType()).isEqualTo("UNKNOWN_ID");
         assertThat(saved.accountId()).isNull();
         assertThat(saved.createdAt()).isEqualTo(FIXED_NOW);
+        assertThat(countPasswordComparisons()).isEqualTo(1L);
 
     }
 
@@ -135,6 +144,7 @@ class LoginServiceTest {
         assertThat(saved.loginFailureType()).isEqualTo("SYSTEM_ACCOUNT");
         assertThat(saved.accountId()).isEqualTo(system.accountId());
         assertThat(saved.createdAt()).isEqualTo(FIXED_NOW);
+        assertThat(countPasswordComparisons()).isEqualTo(1L);
     }
 
 
@@ -159,6 +169,12 @@ class LoginServiceTest {
                 "SELECT account_id, login_id FROM account WHERE account_type = 'SYSTEM'",
                 (rs, rowNum) -> new SystemAccount(rs.getLong("account_id"), rs.getString("login_id"))
         );
+    }
+
+    private long countPasswordComparisons() {
+        return Mockito.mockingDetails(passwordEncoder).getInvocations().stream()
+                .filter(invocation -> invocation.getMethod().getName().equals("matches"))
+                .count();
     }
 
 
