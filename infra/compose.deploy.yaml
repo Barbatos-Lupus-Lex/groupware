@@ -12,6 +12,9 @@ services:
     memswap_limit: 2g
     environment:
       CATALINA_OPTS: "-XX:MaxRAMPercentage=75 -Duser.timezone=Asia/Seoul"
+    depends_on:
+      db:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/api/health"]
       interval: 10s
