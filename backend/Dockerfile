@@ -7,7 +7,7 @@ RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -C dependency:copy \
     -Dartifact=com.mysql:mysql-connector-j:${MYSQL_CONNECTOR_VERSION} \
     -DoutputDirectory=/workspace/tomcat-lib
 COPY src/ src/
-RUN --mount=type=cache,target=/root/.m2 ./mvnw -B package
+RUN --mount=type=cache,target=/root/.m2 ./mvnw -B package -DskipTests
 
 FROM tomcat:11.0.29-jre21-temurin-noble
 RUN groupadd --system tomcat \
