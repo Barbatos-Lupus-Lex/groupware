@@ -10,5 +10,6 @@
               password="__GW_APP_PASSWORD__"
               maxTotal="10"
               maxIdle="10"
-              maxWaitMillis="5000" />
+              maxWaitMillis="5000"
+              connectionInitSqls="SET SESSION innodb_lock_wait_timeout = 3"/>
 </Context>
