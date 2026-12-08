@@ -12,4 +12,8 @@
               maxIdle="10"
               maxWaitMillis="5000"
               connectionInitSqls="SET SESSION innodb_lock_wait_timeout = 3"/>
+    <Valve className="org.apache.catalina.valves.RemoteIpValve"
+               internalProxies="172.28.0.0/24"
+               remoteIpHeader="x-forwarded-for"
+               protocolHeader="x-forwarded-proto" />
 </Context>
