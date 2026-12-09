@@ -18,7 +18,16 @@ end_of_line = lf
 [mvnw]
 end_of_line = lf
 
+[{Dockerfile,.dockerignore}]
+end_of_line = lf
+
 # Windows-only scripts: CRLF
 # Windows 전용 스크립트: CRLF
 [*.{bat,cmd,ps1}]
 end_of_line = crlf
+
+# Frontend source: 2-space indent (same as the Vite template)
+# 화면 코드: 공백 2칸 들여쓰기 (Vite 템플릿과 같음)
+[frontend/**.{js,jsx,json,css,html}]
+indent_style = space
+indent_size = 2
