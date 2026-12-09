@@ -4,8 +4,6 @@ services:
       context: ../backend
     image: gw-backend:local
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:8080:8080"
     volumes:
       - /opt/gw/tomcat/ROOT.xml:/usr/local/tomcat/conf/Catalina/localhost/ROOT.xml:ro
     mem_limit: 2g
