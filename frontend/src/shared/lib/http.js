@@ -22,6 +22,7 @@ export const http = axios.create({
 function handleUnauthorized() {
   queryClient.clear()
   if (router.state.location.pathname !== '/login') {
+    queryClient.clear()
     router.navigate('/login', {replace: true})
   }
 }
