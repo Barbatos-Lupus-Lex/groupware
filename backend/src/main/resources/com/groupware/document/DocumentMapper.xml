@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.groupware.document.DocumentMapper">
+    <insert id="insert" useGeneratedKeys="true" keyProperty="documentId" keyColumn="document_id">
+        INSERT INTO document (
+        document_status,
+        form_version_id,
+        title,
+        drafter_employee_id,
+        disclosure_scope_type,
+        urgent,
+        working_content,
+        working_saved_at,
+        created_at,
+        created_by,
+        updated_at,
+        updated_by,
+        version
+        ) VALUES (
+        #{status},
+        #{formVersionId},
+        #{title},
+        #{drafterEmployeeId},
+        #{disclosureScopeType},
+        IF(#{urgent}, 'Y', 'N'),
+        JSON_OBJECT('body', #{body}),
+        #{workingSavedAt},
+        #{createdAt},
+        #{createdBy},
+        #{updatedAt},
+        #{updatedBy},
+        #{version}
+        )
+    </insert>
+</mapper>
