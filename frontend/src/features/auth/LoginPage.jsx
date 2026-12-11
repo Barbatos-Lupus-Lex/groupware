@@ -65,7 +65,7 @@ function LoginPage() {
         <button
           type="submit"
           disabled={login.isPending}
-          className="w-full rounded-md bg-brand-600 px-4 py-2 text-base text-white disabled:opacity-50"
+          className="w-full rounded-md bg-brand-600 px-4 py-2 text-base text-white disabled: hover:bg-brand-700 disabled:hover:bg-brand-600"
         >
           {login.isPending ? '로그인 중…' : '로그인'}
         </button>

@@ -16,7 +16,7 @@ function HomePage() {
     <main className="page py-16">
       <h1 className="text-2xl font-semibold">{data?.loginId} 님</h1>
 
-      <button type="button" onClick={handleLogout} disabled={logout.isPending} className="mt-6 rounded-md border border-line-string bg-white px-4 py-2 text-base disabled:opacity-50">
+      <button type="button" onClick={handleLogout} disabled={logout.isPending} className="mt-6 rounded-md border border-line-strong bg-white px-4 py-2 text-base disabled:opacity-50">
         {logout.isPending ? '로그아웃 중...' : "로그아웃"}
       </button>
 
