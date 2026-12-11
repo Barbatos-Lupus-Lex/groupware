@@ -21,7 +21,9 @@ services:
       start_period: 60s
 
   nginx:
-    image: nginx:1.30.8
+    build:
+      context: ../frontend
+    image: gw-frontend:local
     restart: unless-stopped
     ports:
       - "80:80"
