@@ -1,6 +1,9 @@
 import {useState} from 'react'
 import {Navigate} from 'react-router'
 import {useLogin, useMe} from '@/features/auth/authApi.js'
+import {cn} from '@/shared/lib/cn.js'
+import {buttonsVariant} from "@/shared/ui/buttonsVariant.js";
+import ErrorText from "@/shared/ui/ErrorText.jsx";
 
 function LoginPage() {
   const me = useMe()
@@ -58,14 +61,14 @@ function LoginPage() {
         </div>
 
         {login.isError && (
-          <p role="alert" className="text-sm text-red-700">
+          <ErrorText className="text-sm">
             {login.error.message}
-          </p>
+          </ErrorText>
         )}
         <button
           type="submit"
           disabled={login.isPending}
-          className="w-full rounded-md bg-brand-600 px-4 py-2 text-base text-white disabled: hover:bg-brand-700 disabled:hover:bg-brand-600"
+          className={cn(buttonsVariant(), 'w-full')}
         >
           {login.isPending ? '로그인 중…' : '로그인'}
         </button>
