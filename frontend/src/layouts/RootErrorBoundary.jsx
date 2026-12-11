@@ -1,4 +1,6 @@
 import {isRouteErrorResponse, Link, useRouteError} from 'react-router'
+import {cn} from '@/shared/lib/cn.js'
+import {buttonsVariant} from "@/shared/ui/buttonsVariant.js";
 
 export default function RootErrorBoundary() {
   const error = useRouteError()
@@ -13,7 +15,7 @@ export default function RootErrorBoundary() {
     <main className="page py-16">
       <h1 className="text-2xl font-semibold">{title}</h1>
       <p className="mt-2 text-ink-mut">{message}</p>
-      <Link to="/" className="mt-6 inline-block rounded-md bg-brand-600 px-4 py-2 text-base text-white">처음으로</Link>
+      <Link to="/" className={cn(buttonsVariant(), 'mt-6')}>처음으로</Link>
       {import.meta.env.DEV && error instanceof Error && (
         <pre className="mt-8 overflow-x-auto text-xs text-ink-mut">{error.stack}</pre>
       )}

@@ -1,5 +1,8 @@
 import {useNavigate} from 'react-router'
 import {useLogout, useMe} from "@/features/auth/authApi.js";
+import {cn} from '@/shared/lib/cn.js'
+import {buttonsVariant} from "@/shared/ui/buttonsVariant.js";
+import ErrorText from "@/shared/ui/ErrorText.jsx";
 
 function HomePage() {
   const {data} = useMe()
@@ -16,14 +19,14 @@ function HomePage() {
     <main className="page py-16">
       <h1 className="text-2xl font-semibold">{data?.loginId} 님</h1>
 
-      <button type="button" onClick={handleLogout} disabled={logout.isPending} className="mt-6 rounded-md border border-line-string bg-white px-4 py-2 text-base disabled:opacity-50">
+      <button type="button" onClick={handleLogout} disabled={logout.isPending} className={cn(buttonsVariant({ intent: 'secondary' }), 'mt-6')}>
         {logout.isPending ? '로그아웃 중...' : "로그아웃"}
       </button>
 
       {logout.isError && (
-        <p role="alert" className="mt-2 text-red-700">
+        <ErrorText>
           {logout.error.message}
-        </p>
+        </ErrorText>
       )}
     </main>
   )

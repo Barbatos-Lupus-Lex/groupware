@@ -1,5 +1,8 @@
 import {Outlet} from "react-router";
 import {useMe} from "@/features/auth/authApi.js"
+import {cn} from "@/shared/lib/cn.js"
+import {buttonsVariant} from "@/shared/ui/buttonsVariant.js";
+import ErrorText from "@/shared/ui/ErrorText.jsx";
 
 function RequireAuth() {
   const me = useMe()
@@ -14,10 +17,10 @@ function RequireAuth() {
     }
     return (
       <main className="page py-16">
-        <p role="alert" className="text-red-700">
+        <ErrorText>
           {me.error.message}
-        </p>
-        <button type="button" onClick={()=>me.refetch()} className="mt-4 rounded-md bg-brand-600 px-4 py-2 text-base text-white">
+        </ErrorText>
+        <button type="button" onClick={()=>me.refetch()} className={cn(buttonsVariant(),'mt-4')}>
           다시 시도
         </button>
       </main>
