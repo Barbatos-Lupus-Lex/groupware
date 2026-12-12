@@ -21,8 +21,7 @@ class DocumentDraftService {
 
     @Transactional
     public DraftCreatedResponse createDraft(long accountId, CreateDraftRequest request) {
-        long drafterEmployeeId = accountQueryMapper.findEmployeeIdByAccountId(accountId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.DRAFTER_NOT_EMPLOYEE));
+        long drafterEmployeeId = findDrafterEmployeeId(accountId);
         CurrentFormVersion formVersion = formVersionQueryMapper.findCurrentByFormId(request.formId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.FORM_NOT_AVAILABLE));
 
@@ -36,6 +35,29 @@ class DocumentDraftService {
         );
 
         Long documentId = documentRepository.save(document);
-        return new DraftCreatedResponse(documentId, document.getVersion());
+        return new DraftCreatedResponse(documentId, document.getVersion(), document.getWorkingSavedAt());
+    }
+
+    @Transactional
+    public DraftUpdatedResponse updateDraft(long accountId, long documentId, UpdateDraftRequest request) {
+        long drafterEmployeeId = findDrafterEmployeeId(accountId);
+        Document document = documentRepository.findByIdAndDrafter(documentId, drafterEmployeeId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.DOCUMENT_NOT_FOUND));
+
+        document.editDraft(
+                request.title().strip(),
+                request.workingContent().body(),
+                request.urgent(),
+                request.version(),
+                LocalDateTime.now(clock)
+        );
+
+        int newVersion = documentRepository.updateDraft(document);
+        return new DraftUpdatedResponse(newVersion, document.getWorkingSavedAt());
+    }
+
+    private long findDrafterEmployeeId(long accountId) {
+        return accountQueryMapper.findEmployeeIdByAccountId(accountId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.DRAFTER_NOT_EMPLOYEE));
     }
 }
