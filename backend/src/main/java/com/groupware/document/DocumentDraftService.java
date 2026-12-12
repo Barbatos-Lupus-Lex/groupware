@@ -28,7 +28,7 @@ class DocumentDraftService {
         Document document = Document.draft(
                 formVersion,
                 drafterEmployeeId,
-                request.title().strip(),
+                request.title(),
                 request.workingContent().body(),
                 request.urgent(),
                 LocalDateTime.now(clock)
@@ -45,7 +45,7 @@ class DocumentDraftService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.DOCUMENT_NOT_FOUND));
 
         document.editDraft(
-                request.title().strip(),
+                request.title(),
                 request.workingContent().body(),
                 request.urgent(),
                 request.version(),

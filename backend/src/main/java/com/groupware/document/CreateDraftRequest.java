@@ -20,5 +20,10 @@ record CreateDraftRequest(
 
         boolean urgent
 ) {
+    CreateDraftRequest {
+        if (title != null) {
+            title = title.strip();
+        }
+    }
 }
 

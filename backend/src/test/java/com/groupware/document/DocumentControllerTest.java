@@ -166,6 +166,14 @@ public class DocumentControllerTest {
                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
     }
 
+    @Test
+    @DisplayName("제목이 공백 하나뿐이면 400과 INVALID_REQUEST를 돌려준다.")
+    void ideographicSpaceTitleReturnsBadRequest() throws Exception {
+        postDraft(regularAccountId(), draftJson(formId(), "\u3000", "본문"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+    }
+
 
 
 
