@@ -1,6 +1,6 @@
 package com.groupware.account;
 
-import org.assertj.core.api.Assertions;
+import com.groupware.account.service.LogoutHistoryService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;

@@ -1,0 +1,41 @@
+package com.groupware.document.persistence;
+
+import com.groupware.common.BusinessException;
+import com.groupware.common.ErrorCode;
+import com.groupware.document.domain.Document;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Repository;
+
+import java.util.Optional;
+
+@Repository
+@RequiredArgsConstructor
+public class DocumentRepository {
+
+    private final DocumentMapper documentMapper;
+
+    public Long save(Document document) {
+        documentMapper.insert(document);
+        return document.getDocumentId();
+    }
+
+    public Optional<Document> findByIdAndDrafter(long documentId, long drafterEmployeeId) {
+        return documentMapper.findByIdAndDrafter(documentId, drafterEmployeeId)
+                .map(row -> toDocument(row));
+    }
+
+    private Document toDocument(DocumentRow row) {
+        return Document.restore(row.documentId(), row.documentStatus(), row.formVersionId(), row.title(),
+                row.drafterEmployeeId(), row.disclosureScopeType(), row.urgent(), row.body(),
+                row.workingSavedAt(), row.version());
+    }
+
+    public int updateDraft(Document document) {
+        int updatedRows = documentMapper.updateDraft(document);
+        if (updatedRows != 1) {
+            throw new BusinessException(ErrorCode.DOCUMENT_VERSION_CONFLICT);
+        }
+
+        return document.getVersion() + 1;
+    }
+}

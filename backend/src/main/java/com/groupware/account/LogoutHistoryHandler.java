@@ -1,5 +1,6 @@
 package com.groupware.account;
 
+import com.groupware.account.service.LogoutHistoryService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
