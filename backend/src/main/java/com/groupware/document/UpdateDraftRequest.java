@@ -19,4 +19,9 @@ public record UpdateDraftRequest(
         @NotNull
         Integer version
 ) {
+    public UpdateDraftRequest {
+        if (title != null) {
+            title = title.strip();
+        }
+    }
 }
