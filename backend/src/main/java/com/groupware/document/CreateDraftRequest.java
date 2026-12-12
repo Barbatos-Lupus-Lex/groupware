@@ -6,7 +6,9 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 record CreateDraftRequest(
-        long formId,
+
+        @NotNull
+        Long formId,
 
         @NotBlank
         @Size(max = 200)
