@@ -1,0 +1,66 @@
+package com.groupware.document.service;
+
+import com.groupware.account.AccountQueryMapper;
+import com.groupware.common.BusinessException;
+import com.groupware.common.ErrorCode;
+import com.groupware.document.domain.CurrentFormVersion;
+import com.groupware.document.domain.Document;
+import com.groupware.document.persistence.DocumentRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+
+@Service
+@RequiredArgsConstructor
+public class DocumentDraftService {
+
+    private final AccountQueryMapper accountQueryMapper;
+    private final FormVersionQueryMapper formVersionQueryMapper;
+    private final DocumentRepository documentRepository;
+    private final Clock clock;
+
+    @Transactional
+    public DraftCreatedResponse createDraft(long accountId, CreateDraftRequest request) {
+        long drafterEmployeeId = findDrafterEmployeeId(accountId);
+        CurrentFormVersion formVersion = formVersionQueryMapper.findCurrentByFormId(request.formId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.FORM_NOT_AVAILABLE));
+
+        Document document = Document.draft(
+                formVersion,
+                drafterEmployeeId,
+                request.title(),
+                request.workingContent().body(),
+                request.urgent(),
+                LocalDateTime.now(clock)
+        );
+
+        Long documentId = documentRepository.save(document);
+        return new DraftCreatedResponse(documentId, document.getVersion(), document.getWorkingSavedAt());
+    }
+
+    @Transactional
+    public DraftUpdatedResponse updateDraft(long accountId, long documentId, UpdateDraftRequest request) {
+        long drafterEmployeeId = findDrafterEmployeeId(accountId);
+        Document document = documentRepository.findByIdAndDrafter(documentId, drafterEmployeeId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.DOCUMENT_NOT_FOUND));
+
+        document.editDraft(
+                request.title(),
+                request.workingContent().body(),
+                request.urgent(),
+                request.version(),
+                LocalDateTime.now(clock)
+        );
+
+        int newVersion = documentRepository.updateDraft(document);
+        return new DraftUpdatedResponse(newVersion, document.getWorkingSavedAt());
+    }
+
+    private long findDrafterEmployeeId(long accountId) {
+        return accountQueryMapper.findEmployeeIdByAccountId(accountId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.DRAFTER_NOT_EMPLOYEE));
+    }
+}

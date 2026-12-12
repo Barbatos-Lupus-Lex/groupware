@@ -2,18 +2,18 @@
 <!DOCTYPE mapper
         PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.groupware.document.DocumentMapper">
+<mapper namespace="com.groupware.document.persistence.DocumentMapper">
 
-    <resultMap id="documentRow" type="com.groupware.document.DocumentRow">
+    <resultMap id="documentRow" type="com.groupware.document.persistence.DocumentRow">
         <constructor>
             <idArg column="document_id" name="documentId" javaType="_long"/>
-            <arg column="document_status" name="documentStatus" javaType="com.groupware.document.DocumentStatus"/>
+            <arg column="document_status" name="documentStatus" javaType="com.groupware.document.domain.DocumentStatus"/>
             <arg column="form_version_id" name="formVersionId" javaType="_long"/>
             <arg column="title" name="title" javaType="string"/>
             <arg column="drafter_employee_id" name="drafterEmployeeId" javaType="_long"/>
             <arg column="disclosure_scope_type" name="disclosureScopeType" javaType="string"/>
             <arg column="urgent" name="urgent" javaType="_boolean" typeHandler="com.groupware.common.YesNoBooleanTypeHandler"/>
-            <arg column="working_content" name="body" javaType="string" typeHandler="com.groupware.document.WorkingContentTypeHandler"/>
+            <arg column="working_content" name="body" javaType="string" typeHandler="com.groupware.document.persistence.WorkingContentTypeHandler"/>
             <arg column="working_saved_at" name="workingSavedAt" javaType="java.time.LocalDateTime"/>
             <arg column="version" name="version" javaType="_int"/>
         </constructor>
@@ -41,7 +41,7 @@
         #{drafterEmployeeId},
         #{disclosureScopeType},
         #{urgent, typeHandler=com.groupware.common.YesNoBooleanTypeHandler},
-        #{body, typeHandler=com.groupware.document.WorkingContentTypeHandler},
+        #{body, typeHandler=com.groupware.document.persistence.WorkingContentTypeHandler},
         #{workingSavedAt},
         #{createdAt},
         #{createdBy},
@@ -71,7 +71,7 @@
         UPDATE document
         SET    title = #{title},
         urgent = #{urgent, typeHandler=com.groupware.common.YesNoBooleanTypeHandler},
-        working_content = #{body, typeHandler=com.groupware.document.WorkingContentTypeHandler},
+        working_content = #{body, typeHandler=com.groupware.document.persistence.WorkingContentTypeHandler},
         working_saved_at = #{workingSavedAt},
         updated_at = #{updatedAt},
         updated_by = #{updatedBy},
