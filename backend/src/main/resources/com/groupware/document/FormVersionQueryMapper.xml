@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.groupware.document.FormVersionQueryMapper">
+    <select id="findCurrentByFormId" resultType="com.groupware.document.CurrentFormVersion">
+        SELECT v.form_version_id,
+               v.disclosure_scope_type
+        FROM  form f
+        JOIN  form_version v ON f.form_id = v.form_id
+        WHERE f.form_id = #{formId}
+        AND   f.active = 'Y'
+        ORDER BY v.form_version_number DESC
+        LIMIT 1
+    </select>
+</mapper>
