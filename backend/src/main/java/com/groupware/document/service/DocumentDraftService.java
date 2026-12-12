@@ -1,6 +1,6 @@
 package com.groupware.document.service;
 
-import com.groupware.account.AccountQueryMapper;
+import com.groupware.account.AccountQueryService;
 import com.groupware.common.BusinessException;
 import com.groupware.common.ErrorCode;
 import com.groupware.document.domain.CurrentFormVersion;
@@ -17,7 +17,7 @@ import java.time.LocalDateTime;
 @RequiredArgsConstructor
 public class DocumentDraftService {
 
-    private final AccountQueryMapper accountQueryMapper;
+    private final AccountQueryService accountQueryService;
     private final FormVersionQueryMapper formVersionQueryMapper;
     private final DocumentRepository documentRepository;
     private final Clock clock;
@@ -60,7 +60,7 @@ public class DocumentDraftService {
     }
 
     private long findDrafterEmployeeId(long accountId) {
-        return accountQueryMapper.findEmployeeIdByAccountId(accountId)
+        return accountQueryService.findEmployeeIdByAccountId(accountId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.DRAFTER_NOT_EMPLOYEE));
     }
 }
