@@ -21,7 +21,7 @@ public final class ApprovalLine {
         steps.add(department.stepHeldBy(steps.size() + 1, holder));
     }
 
-    //기안자 보인의 결재
+    //기안자 본인의 결재
     void addSelfApproval(ApprovalLineDepartment department, ApprovalLineDrafter drafter) {
         steps.add(department.selfApprovalStep(steps.size() + 1, drafter));
     }
