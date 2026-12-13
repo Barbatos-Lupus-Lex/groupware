@@ -2,8 +2,8 @@
 <!DOCTYPE mapper
         PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.groupware.document.FormVersionQueryMapper">
-    <select id="findCurrentByFormId" resultType="com.groupware.document.CurrentFormVersion">
+<mapper namespace="com.groupware.document.service.FormVersionQueryMapper">
+    <select id="findCurrentByFormId" resultType="com.groupware.document.domain.CurrentFormVersion">
         SELECT v.form_version_id,
                v.disclosure_scope_type
         FROM  form f

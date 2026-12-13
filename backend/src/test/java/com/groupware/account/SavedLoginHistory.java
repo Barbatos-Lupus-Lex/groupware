@@ -17,7 +17,7 @@ import java.util.Objects;
  * @param ipAddress        ip_address
  * @param createdAt        created_at. NULL이면 만들 수 없다
  */
-record SavedLoginHistory(
+public record SavedLoginHistory(
         Long accountId,
         String loginEventType,
         String loginFailureType,
@@ -47,16 +47,16 @@ record SavedLoginHistory(
             rs.getObject("created_at", LocalDateTime.class)
     );
 
-    SavedLoginHistory {
+    public SavedLoginHistory {
         Objects.requireNonNull(loginEventType, "loginEventType");
         Objects.requireNonNull(createdAt, "createdAt");
     }
 
-    static SavedLoginHistory findById(JdbcTemplate jdbcTemplate, Long loginHistoryId) {
+    public static SavedLoginHistory findById(JdbcTemplate jdbcTemplate, Long loginHistoryId) {
         return jdbcTemplate.queryForObject(SELECT_BY_ID, ROW_MAPPER ,loginHistoryId);
     }
 
-    static SavedLoginHistory findLatestByIp(JdbcTemplate jdbcTemplate, String ipAddress) {
+    public static SavedLoginHistory findLatestByIp(JdbcTemplate jdbcTemplate, String ipAddress) {
         return jdbcTemplate.queryForObject(SELECT_LATEST_BY_IP, ROW_MAPPER, ipAddress);
     }
 }
