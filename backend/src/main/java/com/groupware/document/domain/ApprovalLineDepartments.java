@@ -1,5 +1,7 @@
 package com.groupware.document.domain;
 
+import com.groupware.organization.DepartmentType;
+
 import java.util.List;
 import java.util.Optional;
 

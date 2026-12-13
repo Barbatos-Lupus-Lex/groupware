@@ -1,5 +1,8 @@
 package com.groupware.document.domain;
 
+import com.groupware.organization.DepartmentType;
+import com.groupware.organization.DutyType;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;

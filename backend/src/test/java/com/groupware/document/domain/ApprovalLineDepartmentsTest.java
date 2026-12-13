@@ -1,5 +1,7 @@
 package com.groupware.document.domain;
 
+import com.groupware.organization.DepartmentType;
+import com.groupware.organization.DutyType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

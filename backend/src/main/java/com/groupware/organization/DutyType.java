@@ -1,4 +1,4 @@
-package com.groupware.document.domain;
+package com.groupware.organization;
 
 public enum DutyType {
     HEAD,
