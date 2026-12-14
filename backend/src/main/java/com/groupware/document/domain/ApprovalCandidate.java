@@ -3,7 +3,7 @@ package com.groupware.document.domain;
 import java.util.Objects;
 
 /**
- * 결재 재리를 맡을 수 있는 사람(부서장, 부부서장, 직무대리)
+ * 한 부서의 결재를 맡을 수 있는 후보(부서장, 부부서장, 직무대리)와 기준일의 휴직여부
  */
 public record ApprovalCandidate(Long employeeId, boolean onLeave) {
     public ApprovalCandidate {
