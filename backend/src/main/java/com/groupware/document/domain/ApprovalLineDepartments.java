@@ -1,7 +1,11 @@
 package com.groupware.document.domain;
 
+import com.groupware.organization.ActingEmployee;
+import com.groupware.organization.ChainDepartment;
 import com.groupware.organization.DepartmentType;
+import com.groupware.organization.SeatHolder;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
@@ -9,12 +13,16 @@ public final class ApprovalLineDepartments {
 
     private final List<ApprovalLineDepartment> departments;
 
-    public ApprovalLineDepartments(List<ApprovalLineDepartment> departments) {
-        if (departments == null || departments.isEmpty()) {
+    public ApprovalLineDepartments(List<ChainDepartment> chain,
+                                   List<SeatHolder> seatHolders,
+                                   List<ActingEmployee> actingEmployees) {
+        if (chain == null || chain.isEmpty()) {
             throw new IllegalArgumentException("결재선을 만들 부서가 없습니다.");
         }
-
-        this.departments = List.copyOf(departments);
+        this.departments = chain.stream()
+                .sorted(Comparator.comparingInt(department -> department.depth()))
+                .map(department -> new ApprovalLineDepartment(department, seatHolders, actingEmployees))
+                .toList();
     }
 
     public ApprovalLine createApprovalLine(ApprovalLineDrafter drafter, DepartmentType decisionLevel) {

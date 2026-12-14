@@ -1,10 +1,16 @@
 package com.groupware.document.domain;
 
+import com.groupware.common.BusinessException;
+import com.groupware.common.ErrorCode;
+import com.groupware.organization.ActingEmployee;
+import com.groupware.organization.ChainDepartment;
 import com.groupware.organization.DepartmentType;
 import com.groupware.organization.DutyType;
+import com.groupware.organization.SeatHolder;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -16,9 +22,17 @@ public class ApprovalLineDepartmentsTest {
     private static final long TEAM_HEAD = 10L;
     private static final long ACTING = 11L;
     private static final long DEPUTY = 12L;
+    private static final long NEXT_TEAM_HEAD = 13L;
+    private static final long SECOND_ACTING = 14L;
+    private static final long NEXT_DEPUTY = 15L;
     private static final long OFFICE_HEAD = 20L;
     private static final long DIVISION_HEAD = 30L;
     private static final long CEO = 40L;
+
+    private static final long TEAM = 100L;
+    private static final long OFFICE = 200L;
+    private static final long DIVISION = 300L;
+    private static final long COMPANY = 400L;
 
     //기안자를 만듬
     private static final ApprovalLineDrafter STAFF = new ApprovalLineDrafter(DRAFTER, null);
@@ -26,11 +40,7 @@ public class ApprovalLineDepartmentsTest {
     @Test
     @DisplayName("팀원이 실장 전결로 기안하면 팀장, 실장 순서로 결재선이 만들어진다.")
     void staffDraftUpToOffice() {
-        List<ApprovalStep> steps = createApprovalLine(
-                STAFF,
-                chain(team(working(TEAM_HEAD), null, List.of())),
-                DepartmentType.OFFICE
-        );
+        List<ApprovalStep> steps = createApprovalLine(STAFF, List.of(head(TEAM_HEAD)), List.of(), DepartmentType.OFFICE);
 
         assertThat(steps).containsExactly(
                 new ApprovalStep(1, "인사팀", "팀장", TEAM_HEAD, TEAM_HEAD),
@@ -42,7 +52,7 @@ public class ApprovalLineDepartmentsTest {
     @DisplayName("팀장이 휴직이면 직무대리가 결재하고, 원결재자는 팀장으로 남는다.")
     void actingApprovesWhenHeadOnLeave() {
         List<ApprovalStep> steps = createApprovalLine(
-                STAFF, chain(team(onLeave(TEAM_HEAD), null, List.of(working(ACTING)))), DepartmentType.TEAM);
+                STAFF, List.of(headOnLeave(TEAM_HEAD)), List.of(acting(1, ACTING)), DepartmentType.TEAM);
 
         assertThat(steps).containsExactly(
                 new ApprovalStep(1, "인사팀", "팀장", TEAM_HEAD, ACTING));
@@ -52,7 +62,7 @@ public class ApprovalLineDepartmentsTest {
     @DisplayName("팀장이 휴직이고 직무대리가 없으면 부팀장이 결재하고, 원결재자는 팀장으로 남는다.")
     void deputyApprovesWhenHeadOnLeaveAndNoActing() {
         List<ApprovalStep> steps = createApprovalLine(
-                STAFF, chain(team(onLeave(TEAM_HEAD), working(DEPUTY), List.of())), DepartmentType.TEAM);
+                STAFF, List.of(headOnLeave(TEAM_HEAD), deputy(DEPUTY)), List.of(), DepartmentType.TEAM);
 
         assertThat(steps).containsExactly(
                 new ApprovalStep(1, "인사팀", "팀장", TEAM_HEAD, DEPUTY));
@@ -64,7 +74,7 @@ public class ApprovalLineDepartmentsTest {
         ApprovalLineDrafter deputyDrafter = new ApprovalLineDrafter(DRAFTER, DutyType.DEPUTY_HEAD);
 
         List<ApprovalStep> steps = createApprovalLine(
-                deputyDrafter, chain(team(onLeave(TEAM_HEAD), working(DRAFTER), List.of())), DepartmentType.TEAM);
+                deputyDrafter, List.of(headOnLeave(TEAM_HEAD), deputy(DRAFTER)), List.of(), DepartmentType.TEAM);
 
         assertThat(steps).containsExactly(
                 new ApprovalStep(1, "인사팀", "팀장", TEAM_HEAD, OFFICE_HEAD));
@@ -73,8 +83,7 @@ public class ApprovalLineDepartmentsTest {
     @Test
     @DisplayName("팀장 자리가 비고 대신할 사람도 없으면 팀장 전결의 그 자리를 실장이 맡는다.")
     void upperHeadTakesVacantSeat() {
-        List<ApprovalStep> steps = createApprovalLine(
-                STAFF, chain(team(null, null, List.of())), DepartmentType.TEAM);
+        List<ApprovalStep> steps = createApprovalLine(STAFF, List.of(), List.of(), DepartmentType.TEAM);
 
         assertThat(steps).containsExactly(
                 new ApprovalStep(1, "인사팀", "팀장", OFFICE_HEAD, OFFICE_HEAD));
@@ -83,8 +92,7 @@ public class ApprovalLineDepartmentsTest {
     @Test
     @DisplayName("실장 전결에서 팀장 자리를 실장이 맡으면 같은 결재자가 이어지므로 실장 칸 하나로 합친다.")
     void consecutiveSameApproverIsMerged() {
-        List<ApprovalStep> steps = createApprovalLine(
-                STAFF, chain(team(null, null, List.of())), DepartmentType.OFFICE);
+        List<ApprovalStep> steps = createApprovalLine(STAFF, List.of(), List.of(), DepartmentType.OFFICE);
 
         assertThat(steps).containsExactly(
                 new ApprovalStep(1, "경영지원실", "실장", OFFICE_HEAD, OFFICE_HEAD));
@@ -95,7 +103,11 @@ public class ApprovalLineDepartmentsTest {
     void ceoApprovesOwnDocument() {
         ApprovalLineDrafter ceo = new ApprovalLineDrafter(CEO, DutyType.HEAD);
 
-        List<ApprovalStep> steps = createApprovalLine(ceo, List.of(company()), DepartmentType.COMPANY);
+        List<ApprovalStep> steps = new ApprovalLineDepartments(
+                List.of(new ChainDepartment(COMPANY, "회사", DepartmentType.COMPANY, 0)),
+                List.of(new SeatHolder(COMPANY, DutyType.HEAD, CEO, false)),
+                List.of())
+                .createApprovalLine(ceo, DepartmentType.COMPANY).steps();
 
         assertThat(steps).containsExactly(
                 new ApprovalStep(1, "회사", "대표이사", CEO, CEO));
@@ -104,47 +116,128 @@ public class ApprovalLineDepartmentsTest {
     @Test
     @DisplayName("부서 목록이 비어 있으면 결재선을 만들 수 없다.")
     void emptyDepartmentsAreRejected() {
-        assertThatThrownBy(() -> new ApprovalLineDepartments(List.of()))
+        assertThatThrownBy(() -> new ApprovalLineDepartments(List.of(), List.of(), List.of()))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
+    @Test
+    @DisplayName("부서 체인이 위에서부터 거꾸로 와도 기안자 부서부터 위로 차례대로 결재선을 만든다.")
+    void ordersDepartmentsFromDrafterUpward() {
+        List<ApprovalStep> steps = new ApprovalLineDepartments(
+                List.of(company(), division(), office(), team()),
+                withUpperHeads(List.of(head(TEAM_HEAD))),
+                List.of())
+                .createApprovalLine(STAFF, DepartmentType.OFFICE).steps();
+
+        assertThat(steps).containsExactly(
+                new ApprovalStep(1, "인사팀", "팀장", TEAM_HEAD, TEAM_HEAD),
+                new ApprovalStep(2, "경영지원실", "실장", OFFICE_HEAD, OFFICE_HEAD)
+        );
+    }
+
+    @Test
+    @DisplayName("직무대리가 순위와 다른 차례로 와도 1순위 직무대리가 결재한다.")
+    void actingCandidatesAreOrderedByPriority() {
+        List<ApprovalStep> steps = createApprovalLine(
+                STAFF, List.of(headOnLeave(TEAM_HEAD)), List.of(acting(2, SECOND_ACTING), acting(1, ACTING)), DepartmentType.TEAM);
+
+        assertThat(steps).containsExactly(
+                new ApprovalStep(1, "인사팀", "팀장", TEAM_HEAD, ACTING));
+    }
+
+    @Test
+    @DisplayName("팀장 행이 없고 부팀장만 있으면 부팀장이 그 부서 자리를 맡는다.")
+    void deputyTakesSeatWhenNoHead() {
+        List<ApprovalStep> steps = createApprovalLine(STAFF, List.of(deputy(DEPUTY)), List.of(), DepartmentType.TEAM);
+
+        assertThat(steps).containsExactly(
+                new ApprovalStep(1, "인사팀", "팀장", DEPUTY, DEPUTY));
+    }
+
+    @Test
+    @DisplayName("문서담당이 기안해도 결재 자리가 아니므로 평사원처럼 팀장부터 결재선이 시작된다.")
+    void documentHandlerDraftsLikeStaff() {
+        ApprovalLineDrafter documentHandler = new ApprovalLineDrafter(DRAFTER, DutyType.DOCUMENT_HANDLER);
+
+        List<ApprovalStep> steps = createApprovalLine(documentHandler, List.of(head(TEAM_HEAD)), List.of(), DepartmentType.OFFICE);
+
+        assertThat(steps).containsExactly(
+                new ApprovalStep(1, "인사팀", "팀장", TEAM_HEAD, TEAM_HEAD),
+                new ApprovalStep(2, "경영지원실", "실장", OFFICE_HEAD, OFFICE_HEAD)
+        );
+    }
+
+    @Test
+    @DisplayName("상신하는 날짜에 한 부서의 팀장이 둘로 조회되면 APPROVAL_LINE_UNAVAILABLE로 거절한다.")
+    void rejectsTwoHeadsInOneDepartment() {
+        assertThatThrownBy(() -> new ApprovalLineDepartments(
+                chain(), withUpperHeads(List.of(head(TEAM_HEAD), head(NEXT_TEAM_HEAD))), List.of()))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.APPROVAL_LINE_UNAVAILABLE);
+    }
+
+    @Test
+    @DisplayName("상신하는 날짜에 한 부서의 부팀장이 둘로 조회되면 APPROVAL_LINE_UNAVAILABLE로 거절한다.")
+    void rejectsTwoDeputiesInOneDepartment() {
+        assertThatThrownBy(() -> new ApprovalLineDepartments(
+                chain(), withUpperHeads(List.of(deputy(DEPUTY), deputy(NEXT_DEPUTY))), List.of()))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.APPROVAL_LINE_UNAVAILABLE);
+    }
+
     private static List<ApprovalStep> createApprovalLine(ApprovalLineDrafter drafter,
-                                                         List<ApprovalLineDepartment> departments,
+                                                         List<SeatHolder> teamSeats,
+                                                         List<ActingEmployee> teamActing,
                                                          DepartmentType decisionLevel
     ) {
-        return new ApprovalLineDepartments(departments).createApprovalLine(drafter, decisionLevel).steps();
+        return new ApprovalLineDepartments(chain(), withUpperHeads(teamSeats), teamActing)
+                .createApprovalLine(drafter, decisionLevel).steps();
     }
 
-    private static List<ApprovalLineDepartment> chain(ApprovalLineDepartment team) {
-        return List.of(team, office(), division(), company());
+    private static List<ChainDepartment> chain() {
+        return List.of(team(), office(), division(), company());
     }
 
-    private static ApprovalLineDepartment team(
-            ApprovalCandidate head,
-            ApprovalCandidate deputyHead,
-            List<ApprovalCandidate> acting
-    ) {
-        return new ApprovalLineDepartment("인사팀", DepartmentType.TEAM, head, deputyHead, acting);
+    private static List<SeatHolder> withUpperHeads(List<SeatHolder> teamSeats) {
+        List<SeatHolder> seats = new ArrayList<>(teamSeats);
+        seats.add(new SeatHolder(OFFICE, DutyType.HEAD, OFFICE_HEAD, false));
+        seats.add(new SeatHolder(DIVISION, DutyType.HEAD, DIVISION_HEAD, false));
+        seats.add(new SeatHolder(COMPANY, DutyType.HEAD, CEO, false));
+        return seats;
     }
 
-    private static ApprovalLineDepartment office() {
-        return new ApprovalLineDepartment("경영지원실", DepartmentType.OFFICE, working(OFFICE_HEAD), null, List.of());
+    private static ChainDepartment team() {
+        return new ChainDepartment(TEAM, "인사팀", DepartmentType.TEAM, 0);
     }
 
-    private static ApprovalLineDepartment division() {
-        return new ApprovalLineDepartment("관리본부", DepartmentType.DIVISION, working(DIVISION_HEAD), null, List.of());
+    private static ChainDepartment office() {
+        return new ChainDepartment(OFFICE, "경영지원실", DepartmentType.OFFICE, 1);
     }
 
-    private static ApprovalLineDepartment company() {
-        return new ApprovalLineDepartment("회사", DepartmentType.COMPANY, working(CEO), null, List.of());
+    private static ChainDepartment division() {
+        return new ChainDepartment(DIVISION, "관리본부", DepartmentType.DIVISION, 2);
     }
 
-    private static ApprovalCandidate working(long employeeId) {
-        return new ApprovalCandidate(employeeId, false);
+    private static ChainDepartment company() {
+        return new ChainDepartment(COMPANY, "회사", DepartmentType.COMPANY, 3);
     }
 
-    private static ApprovalCandidate onLeave(long employeeId) {
-        return new ApprovalCandidate(employeeId, true);
+    private static SeatHolder head(long employeeId) {
+        return new SeatHolder(TEAM, DutyType.HEAD, employeeId, false);
+    }
+
+    private static SeatHolder headOnLeave(long employeeId) {
+        return new SeatHolder(TEAM, DutyType.HEAD, employeeId, true);
+    }
+
+    private static SeatHolder deputy(long employeeId) {
+        return new SeatHolder(TEAM, DutyType.DEPUTY_HEAD, employeeId, false);
+    }
+
+    private static ActingEmployee acting(int priority, long employeeId) {
+        return new ActingEmployee(TEAM, priority, employeeId, false);
     }
 
 }
