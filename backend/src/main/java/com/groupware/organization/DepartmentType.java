@@ -24,8 +24,7 @@ public enum DepartmentType {
         return switch (dutyType) {
             case HEAD -> headTitle;
             case DEPUTY_HEAD -> deputyHeadTitle;
-            case DOCUMENT_HANDLER -> throw new IllegalArgumentException("문서담당은 결재 자리의 직책이 아닙니다.");
+            case DOCUMENT_HANDLER -> "문서담당";
         };
     }
 }
-

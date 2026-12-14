@@ -20,4 +20,11 @@ public record EmployeeAffiliation(
         Objects.requireNonNull(gradeName, "gradeName");
     }
 
+    public String dutyTitle() {
+        if (dutyType == null) {
+            return null;
+        }
+        return departmentType.titleOf(dutyType);
+    }
+
 }
