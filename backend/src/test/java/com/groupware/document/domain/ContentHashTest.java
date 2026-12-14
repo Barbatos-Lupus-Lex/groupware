@@ -5,20 +5,16 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.util.Locale;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * 스프링과 DB 없이 내용 해시의 재료 규칙(해시재료-나)만 검증한다.
- */
 class ContentHashTest {
 
     private static final String CONTENT = "{\"body\":\"휴가 신청합니다\"}";
     private static final long FORM_VERSION_ID = 12L;
     private static final String RENDERER_VERSION = "R1";
-
-    // 재료 '{"body":"휴가 신청합니다"}' + LF + '12' + LF + 'R1'(39바이트)의 SHA-256이다.
-    // 자바 밖에서도 같은 값이 나온다: Git Bash에서 printf '%s\n%s\n%s' '{"body":"휴가 신청합니다"}' 12 R1 | sha256sum
     private static final String PRECOMPUTED = "73116193a31643e68b65f3643ab993971c07ef286c56c24c0e6d54938ef7e940";
 
     @Test
@@ -53,21 +49,66 @@ class ContentHashTest {
         assertThat(hash.value()).isNotEqualTo(PRECOMPUTED);
     }
 
+    @Test
+    @DisplayName("허용 범위의 양 끝 글자 0·9·a·f로만 된 64자는 내용 해시로 받는다.")
+    void acceptsRangeEdgeCharacters() {
+        String edges = "09af".repeat(16);
+
+        ContentHash hash = new ContentHash(edges);
+
+        assertThat(hash.value()).isEqualTo(edges);
+    }
+
+    @Test
+    @DisplayName("값이 null이면 내용 해시를 만들지 않는다.")
+    void rejectsNullValue() {
+        assertThatThrownBy(() -> new ContentHash(null))
+                .isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
+    @DisplayName("16진수 글자만 있어도 64자보다 하나 적은 63자는 내용 해시로 받지 않는다.")
+    void rejectsOneCharacterShorter() {
+        String shorter = PRECOMPUTED.substring(0, 63);
+
+        assertThatThrownBy(() -> new ContentHash(shorter))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("16진수 글자만 있어도 64자보다 하나 많은 65자는 내용 해시로 받지 않는다.")
+    void rejectsOneCharacterLonger() {
+        String longer = PRECOMPUTED + "0";
+
+        assertThatThrownBy(() -> new ContentHash(longer))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("끝에 줄바꿈이 붙은 값은 줄바꿈을 지워서 받지 않고 거절한다.")
+    void rejectsTrailingNewline() {
+        String withNewline = PRECOMPUTED + "\n";
+
+        assertThatThrownBy(() -> new ContentHash(withNewline))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("같은 해시라도 대문자로 적은 값은 내용 해시로 받지 않는다. DB의 CHECK도 소문자만 받는다.")
+    void rejectsUppercaseHash() {
+        String uppercase = PRECOMPUTED.toUpperCase(Locale.ROOT);
+
+        assertThatThrownBy(() -> new ContentHash(uppercase))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
     @ParameterizedTest
-    @ValueSource(strings = {
-            // 대문자
-            "73116193A31643E68B65F3643AB993971C07EF286C56C24C0E6D54938EF7E940",
-            // 63자
-            "73116193a31643e68b65f3643ab993971c07ef286c56c24c0e6d54938ef7e94",
-            // 16진수가 아닌 글자(g)
-            "g3116193a31643e68b65f3643ab993971c07ef286c56c24c0e6d54938ef7e940",
-            // 끝에 줄바꿈이 붙은 값(65자). ^$를 붙여 find()로 바꾸면 통과해 버리는 값이다
-            "73116193a31643e68b65f3643ab993971c07ef286c56c24c0e6d54938ef7e940\n"
-    })
-    @DisplayName("소문자 16진수 64자가 아닌 값(대문자, 63자, 16진수가 아닌 글자, 끝 줄바꿈)은 내용 해시로 받지 않는다.")
-    void rejectsMalformedValue(String value) {
+    @ValueSource(chars = {'/', ':', '`', 'g'})
+    @DisplayName("0~9·a~f 바로 바깥 글자(/ : ` g)가 하나만 섞여도 내용 해시로 받지 않는다.")
+    void rejectsCharacterJustOutsideRange(char outside) {
+        String value = outside + PRECOMPUTED.substring(1);
+
         assertThatThrownBy(() -> new ContentHash(value))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }
-
