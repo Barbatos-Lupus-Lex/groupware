@@ -3,6 +3,7 @@ package com.groupware.document.persistence;
 import com.groupware.account.WithRegularAccount;
 import com.groupware.common.CurrentAccountProvider;
 import com.groupware.document.domain.Document;
+import com.groupware.document.domain.DocumentStatus;
 import com.groupware.form.CurrentFormVersion;
 import com.groupware.form.FormQueryService;
 import org.junit.jupiter.api.DisplayName;
@@ -86,5 +87,37 @@ public class DocumentRepositoryTest {
         assertThat(saved.get("updated_by")).isEqualTo(accountId);
         assertThat(saved.get("created_at")).isNotNull();
         assertThat(saved.get("version")).isEqualTo(0);
+    }
+
+    @Test
+    @WithRegularAccount
+    @DisplayName("문서 번호로 잠가 읽으면 저장한 임시저장 문서가 그대로 나오고, 상신 회차는 비어 있다.")
+    void findsSavedDraftById() {
+        Long formId = jdbcTemplate.queryForObject(
+                "SELECT form_id FROM form WHERE form_code = ?", Long.class, FORM_CODE
+        );
+        CurrentFormVersion formVersion = formQueryService.findCurrentByFormId(formId).orElseThrow();
+        Long drafterEmployeeId = jdbcTemplate.queryForObject(
+                "SELECT employee_id FROM account WHERE account_id = ?", Long.class,
+                currentAccountProvider.currentAccountId()
+        );
+        Long documentId = documentRepository.save(
+                Document.draft(formVersion, drafterEmployeeId, "휴가 신청", BODY_WITH_QUOTES, true, LocalDateTime.now(clock)));
+
+        Document found = documentRepository.findById(documentId).orElseThrow();
+
+        assertThat(found.getDocumentId()).isEqualTo(documentId);
+        assertThat(found.getStatus()).isEqualTo(DocumentStatus.DRAFT);
+        assertThat(found.getTitle()).isEqualTo("휴가 신청");
+        assertThat(found.getBody()).isEqualTo(BODY_WITH_QUOTES);
+        assertThat(found.getDrafterEmployeeId()).isEqualTo(drafterEmployeeId);
+        assertThat(found.getVersion()).isEqualTo(0);
+        assertThat(found.getSubmissionRound()).isNull();
+    }
+
+    @Test
+    @DisplayName("없는 문서 번호로 잠가 읽으면 빈 값을 돌려준다.")
+    void returnsEmptyForUnknownDocument() {
+        assertThat(documentRepository.findById(Long.MAX_VALUE)).isEmpty();
     }
 }

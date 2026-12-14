@@ -19,6 +19,12 @@ public class DocumentRepository {
         return document.getDocumentId();
     }
 
+    // 문서 레코드에 락을 건다.
+    public Optional<Document> findById(long documentId) {
+        return documentMapper.findById(documentId)
+                .map(row -> toDocument(row));
+    }
+
     public Optional<Document> findByIdAndDrafter(long documentId, long drafterEmployeeId) {
         return documentMapper.findByIdAndDrafter(documentId, drafterEmployeeId)
                 .map(row -> toDocument(row));
@@ -27,7 +33,7 @@ public class DocumentRepository {
     private Document toDocument(DocumentRow row) {
         return Document.restore(row.documentId(), row.documentStatus(), row.formVersionId(), row.title(),
                 row.drafterEmployeeId(), row.disclosureScopeType(), row.urgent(), row.body(),
-                row.workingSavedAt(), row.version());
+                row.workingSavedAt(), row.version(), row.submissionRound());
     }
 
     public int updateDraft(Document document) {

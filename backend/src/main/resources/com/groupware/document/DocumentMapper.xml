@@ -16,6 +16,7 @@
             <arg column="working_content" name="body" javaType="string" typeHandler="com.groupware.document.persistence.WorkingContentTypeHandler"/>
             <arg column="working_saved_at" name="workingSavedAt" javaType="java.time.LocalDateTime"/>
             <arg column="version" name="version" javaType="_int"/>
+            <arg column="submission_round" name="submissionRound" javaType="java.lang.Integer"/>
         </constructor>
     </resultMap>
 
@@ -51,6 +52,23 @@
         )
     </insert>
 
+    <select id="findById" resultMap="documentRow">
+        SELECT d.document_id,
+        d.document_status,
+        d.form_version_id,
+        d.title,
+        d.drafter_employee_id,
+        d.disclosure_scope_type,
+        d.urgent,
+        d.working_content,
+        d.working_saved_at,
+        d.version,
+        d.submission_round
+        FROM   document AS d
+        WHERE  d.document_id = #{documentId}
+        FOR UPDATE
+    </select>
+
     <select id="findByIdAndDrafter" resultMap="documentRow">
         SELECT document_id,
         document_status,
@@ -61,7 +79,8 @@
         urgent,
         working_content,
         working_saved_at,
-        version
+        version,
+        submission_round
         FROM document
         WHERE document_id = #{documentId}
         AND drafter_employee_id = #{drafterEmployeeId}
