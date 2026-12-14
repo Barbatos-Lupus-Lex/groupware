@@ -2,6 +2,7 @@ package com.groupware.document.domain;
 
 import com.groupware.common.BusinessException;
 import com.groupware.common.ErrorCode;
+import com.groupware.form.CurrentFormVersion;
 import lombok.Getter;
 
 import java.time.LocalDateTime;

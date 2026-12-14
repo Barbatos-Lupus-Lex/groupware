@@ -1,6 +1,5 @@
-package com.groupware.document.service;
+package com.groupware.form;
 
-import com.groupware.document.domain.CurrentFormVersion;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.util.Optional;

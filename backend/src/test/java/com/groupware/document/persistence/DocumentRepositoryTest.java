@@ -2,8 +2,9 @@ package com.groupware.document.persistence;
 
 import com.groupware.account.WithRegularAccount;
 import com.groupware.common.CurrentAccountProvider;
-import com.groupware.document.domain.CurrentFormVersion;
 import com.groupware.document.domain.Document;
+import com.groupware.form.CurrentFormVersion;
+import com.groupware.form.FormQueryService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,19 +26,12 @@ public class DocumentRepositoryTest {
 
     private static final String FORM_CODE = "DRAFT_GENERAL";
     private static final String BODY_WITH_QUOTES = "그는 \"좋다\"고 했다\n둘째 줄";
-    private static final String SELECT_CURRENT_FORM_VERSION = """
-            SELECT v.form_version_id,
-                   v.disclosure_scope_type
-            FROM  form f
-            JOIN  form_version v ON f.form_id = v.form_id
-            WHERE f.form_id = ?
-            AND   f.active = 'Y'
-            ORDER BY v.form_version_number DESC
-            LIMIT 1
-            """;
 
     @Autowired
     private DocumentRepository documentRepository;
+
+    @Autowired
+    private FormQueryService formQueryService;
 
     @Autowired
     private CurrentAccountProvider currentAccountProvider;
@@ -55,7 +49,7 @@ public class DocumentRepositoryTest {
         Long formId = jdbcTemplate.queryForObject(
                 "SELECT form_id FROM form WHERE form_code = ?", Long.class, FORM_CODE
         );
-        CurrentFormVersion formVersion = findCurrentFormVersion(formId);
+        CurrentFormVersion formVersion = formQueryService.findCurrentByFormId(formId).orElseThrow();
 
         Long accountId = currentAccountProvider.currentAccountId();
         Long drafterEmployeeId = jdbcTemplate.queryForObject(
@@ -93,15 +87,4 @@ public class DocumentRepositoryTest {
         assertThat(saved.get("created_at")).isNotNull();
         assertThat(saved.get("version")).isEqualTo(0);
     }
-
-    private CurrentFormVersion findCurrentFormVersion(long formId) {
-        return jdbcTemplate.queryForObject(
-                SELECT_CURRENT_FORM_VERSION,
-                (rs, rowNum) -> new CurrentFormVersion(
-                        rs.getLong("form_version_id"),
-                        rs.getString("disclosure_scope_type")),
-                formId);
-    }
-
-
 }
