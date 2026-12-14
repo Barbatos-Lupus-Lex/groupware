@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.groupware.form.FormQueryMapper">
+    <select id="findCurrentByFormId" resultType="com.groupware.form.CurrentFormVersion">
+        SELECT f.form_id,
+        fv.form_version_id,
+        fv.disclosure_scope_type
+        FROM  form AS f
+        JOIN  form_version AS fv ON f.form_id = fv.form_id
+        WHERE f.form_id = #{formId}
+        AND   f.active = 'Y'
+        ORDER BY fv.form_version_number DESC
+        LIMIT 1
+    </select>
+    <select id="findFormIdByFormVersionId" resultType="long">
+        SELECT fv.form_id
+        FROM  form_version AS fv
+        WHERE fv.form_version_id = #{formVersionId}
+    </select>
+    <select id="findApprovalRules" resultType="com.groupware.form.ApprovalRule">
+        SELECT ar.approval_rule_id,
+        ar.rule_condition_type,
+        ar.condition_min_value,
+        ar.condition_max_value,
+        ar.final_approval_department_type
+        FROM  approval_rule AS ar
+        WHERE ar.form_id = #{formId}
+        AND   ar.start_date &lt;= #{baseDate}
+        AND   (ar.end_date IS NULL OR ar.end_date > #{baseDate})
+        ORDER BY ar.condition_min_value
+    </select>
+</mapper>

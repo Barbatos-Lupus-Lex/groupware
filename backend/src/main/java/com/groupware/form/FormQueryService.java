@@ -3,15 +3,26 @@ package com.groupware.form;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
 public class FormQueryService {
 
-    private final FormVersionQueryMapper formVersionQueryMapper;
+    private final FormQueryMapper formQueryMapper;
 
     public Optional<CurrentFormVersion> findCurrentByFormId(long formId) {
-        return formVersionQueryMapper.findCurrentByFormId(formId);
+        return formQueryMapper.findCurrentByFormId(formId);
+    }
+
+    public Optional<CurrentFormVersion> findCurrentByFormVersionId(long formVersionId) {
+        return formQueryMapper.findFormIdByFormVersionId(formVersionId)
+                .flatMap(formId -> formQueryMapper.findCurrentByFormId(formId));
+    }
+
+    public List<ApprovalRule> findApprovalRules(long formId, LocalDate baseDate) {
+        return formQueryMapper.findApprovalRules(formId, baseDate);
     }
 }
