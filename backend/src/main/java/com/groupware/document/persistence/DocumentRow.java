@@ -18,6 +18,9 @@ record DocumentRow(
         String body,
         LocalDateTime workingSavedAt,
         int version,
-        Integer submissionRound
+        Integer submissionRound,
+        Long draftDepartmentId,
+        Long managingDepartmentId,
+        LocalDateTime lastSubmittedAt
 ) {
 }

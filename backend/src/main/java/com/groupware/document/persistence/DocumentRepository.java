@@ -33,7 +33,8 @@ public class DocumentRepository {
     private Document toDocument(DocumentRow row) {
         return Document.restore(row.documentId(), row.documentStatus(), row.formVersionId(), row.title(),
                 row.drafterEmployeeId(), row.disclosureScopeType(), row.urgent(), row.body(),
-                row.workingSavedAt(), row.version(), row.submissionRound());
+                row.workingSavedAt(), row.version(), row.submissionRound(),
+                row.draftDepartmentId(), row.managingDepartmentId(), row.lastSubmittedAt());
     }
 
     public int updateDraft(Document document) {

@@ -17,6 +17,9 @@
             <arg column="working_saved_at" name="workingSavedAt" javaType="java.time.LocalDateTime"/>
             <arg column="version" name="version" javaType="_int"/>
             <arg column="submission_round" name="submissionRound" javaType="java.lang.Integer"/>
+            <arg column="draft_department_id" name="draftDepartmentId" javaType="java.lang.Long"/>
+            <arg column="managing_department_id" name="managingDepartmentId" javaType="java.lang.Long"/>
+            <arg column="last_submitted_at" name="lastSubmittedAt" javaType="java.time.LocalDateTime"/>
         </constructor>
     </resultMap>
 
@@ -63,7 +66,10 @@
         d.working_content,
         d.working_saved_at,
         d.version,
-        d.submission_round
+        d.submission_round,
+        d.draft_department_id,
+        d.managing_department_id,
+        d.last_submitted_at
         FROM   document AS d
         WHERE  d.document_id = #{documentId}
         FOR UPDATE
@@ -80,7 +86,10 @@
         working_content,
         working_saved_at,
         version,
-        submission_round
+        submission_round,
+        draft_department_id,
+        managing_department_id,
+        last_submitted_at
         FROM document
         WHERE document_id = #{documentId}
         AND drafter_employee_id = #{drafterEmployeeId}
