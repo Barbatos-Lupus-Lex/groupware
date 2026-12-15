@@ -13,13 +13,14 @@ import org.springframework.web.bind.annotation.*;
 class DocumentController {
 
     private final DocumentDraftService documentDraftService;
+    private final DocumentSubmitService documentSubmitService;
 
     @PostMapping("/api/documents")
     @ResponseStatus(HttpStatus.CREATED)
     DraftCreatedResponse createDraft(
             @AuthenticationPrincipal AuthenticatedAccount authenticatedAccount,
             @Valid @RequestBody CreateDraftRequest request
-            ) {
+    ) {
         return documentDraftService.createDraft(authenticatedAccount.accountId(), request);
     }
 
@@ -30,5 +31,14 @@ class DocumentController {
             @Valid @RequestBody UpdateDraftRequest request
     ) {
         return documentDraftService.updateDraft(authenticatedAccount.accountId(), documentId, request);
+    }
+
+    @PostMapping("/api/documents/{documentId}/submit")
+    DocumentSubmittedResponse submit(
+            @AuthenticationPrincipal AuthenticatedAccount authenticatedAccount,
+            @PathVariable long documentId,
+            @Valid @RequestBody SubmitDocumentRequest request
+    ) {
+        return documentSubmitService.submit(new SubmitDocumentCommand(authenticatedAccount, documentId, request));
     }
 }

@@ -1,0 +1,31 @@
+package com.groupware.document.domain;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class DocumentHistoryTest {
+
+    private static final long ACTOR_EMPLOYEE_ID = 1L;
+    private static final long SESSION_LOGIN_HISTORY_ID = 101L;
+
+    @ParameterizedTest
+    @EnumSource(value = DocumentEventType.class, names = {"SUBMITTED", "RESUBMITTED", "WITHDRAWN"})
+    @DisplayName("상신·재상신·회수처럼 결재 칸 밖에서 일어난 사건은 칸 차례 없이 처리 이력으로 남긴다.")
+    void eventOutsideStepNeedsNoStep(DocumentEventType eventType) {
+        DocumentHistory history = new DocumentHistory(eventType, ACTOR_EMPLOYEE_ID, SESSION_LOGIN_HISTORY_ID);
+
+        assertThat(history.documentEventType()).isEqualTo(eventType);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = DocumentEventType.class, names = {"APPROVED", "FINAL_APPROVED", "REJECTED"})
+    @DisplayName("승인·최종 승인·반려처럼 결재 칸에서 일어난 사건은 칸 차례 없이 처리 이력으로 남기지 않는다.")
+    void stepEventIsRejectedWithoutStep(DocumentEventType eventType) {
+        assertThatThrownBy(() -> new DocumentHistory(eventType, ACTOR_EMPLOYEE_ID, SESSION_LOGIN_HISTORY_ID))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+}

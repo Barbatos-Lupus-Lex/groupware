@@ -1,22 +1,43 @@
 package com.groupware.document.persistence;
 
 import com.groupware.account.WithRegularAccount;
+import com.groupware.common.BusinessException;
 import com.groupware.common.CurrentAccountProvider;
-import com.groupware.document.domain.CurrentFormVersion;
+import com.groupware.common.ErrorCode;
+import com.groupware.document.SavedApprovalLine;
+import com.groupware.document.domain.ApprovalLine;
+import com.groupware.document.domain.ApprovalLineDepartments;
+import com.groupware.document.domain.ApprovalLineDrafter;
+import com.groupware.document.domain.ContentHash;
 import com.groupware.document.domain.Document;
+import com.groupware.document.domain.DocumentStatus;
+import com.groupware.form.ApprovalRule;
+import com.groupware.form.CurrentFormVersion;
+import com.groupware.form.FormQueryService;
+import com.groupware.form.RuleConditionType;
+import com.groupware.organization.ChainDepartment;
+import com.groupware.organization.DepartmentType;
+import com.groupware.organization.EmployeeAffiliation;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.sql.PreparedStatement;
+import java.sql.Statement;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -25,19 +46,15 @@ public class DocumentRepositoryTest {
 
     private static final String FORM_CODE = "DRAFT_GENERAL";
     private static final String BODY_WITH_QUOTES = "그는 \"좋다\"고 했다\n둘째 줄";
-    private static final String SELECT_CURRENT_FORM_VERSION = """
-            SELECT v.form_version_id,
-                   v.disclosure_scope_type
-            FROM  form f
-            JOIN  form_version v ON f.form_id = v.form_id
-            WHERE f.form_id = ?
-            AND   f.active = 'Y'
-            ORDER BY v.form_version_number DESC
-            LIMIT 1
-            """;
+    private static final String VERSION_CONTENT = "{\"body\":\"그는 \\\"좋다\\\"고 했다\\n둘째 줄\"}";
+    private static final String DEPARTMENT_NAME = "인사팀";
+    private static final long SESSION_LOGIN_HISTORY_ID = 1L;
 
     @Autowired
     private DocumentRepository documentRepository;
+
+    @Autowired
+    private FormQueryService formQueryService;
 
     @Autowired
     private CurrentAccountProvider currentAccountProvider;
@@ -55,7 +72,7 @@ public class DocumentRepositoryTest {
         Long formId = jdbcTemplate.queryForObject(
                 "SELECT form_id FROM form WHERE form_code = ?", Long.class, FORM_CODE
         );
-        CurrentFormVersion formVersion = findCurrentFormVersion(formId);
+        CurrentFormVersion formVersion = formQueryService.findCurrentByFormId(formId).orElseThrow();
 
         Long accountId = currentAccountProvider.currentAccountId();
         Long drafterEmployeeId = jdbcTemplate.queryForObject(
@@ -94,14 +111,180 @@ public class DocumentRepositoryTest {
         assertThat(saved.get("version")).isEqualTo(0);
     }
 
-    private CurrentFormVersion findCurrentFormVersion(long formId) {
-        return jdbcTemplate.queryForObject(
-                SELECT_CURRENT_FORM_VERSION,
-                (rs, rowNum) -> new CurrentFormVersion(
-                        rs.getLong("form_version_id"),
-                        rs.getString("disclosure_scope_type")),
-                formId);
+    @Test
+    @WithRegularAccount
+    @DisplayName("문서 번호로 잠가 읽으면 저장한 임시저장 문서가 그대로 나오고, 상신 회차는 비어 있다.")
+    void findsSavedDraftById() {
+        Long formId = jdbcTemplate.queryForObject(
+                "SELECT form_id FROM form WHERE form_code = ?", Long.class, FORM_CODE
+        );
+        CurrentFormVersion formVersion = formQueryService.findCurrentByFormId(formId).orElseThrow();
+        Long drafterEmployeeId = jdbcTemplate.queryForObject(
+                "SELECT employee_id FROM account WHERE account_id = ?", Long.class,
+                currentAccountProvider.currentAccountId()
+        );
+        Long documentId = documentRepository.save(
+                Document.draft(formVersion, drafterEmployeeId, "휴가 신청", BODY_WITH_QUOTES, true, LocalDateTime.now(clock)));
+
+        Document found = documentRepository.findById(documentId).orElseThrow();
+
+        assertThat(found.getDocumentId()).isEqualTo(documentId);
+        assertThat(found.getStatus()).isEqualTo(DocumentStatus.DRAFT);
+        assertThat(found.getTitle()).isEqualTo("휴가 신청");
+        assertThat(found.getBody()).isEqualTo(BODY_WITH_QUOTES);
+        assertThat(found.getDrafterEmployeeId()).isEqualTo(drafterEmployeeId);
+        assertThat(found.getVersion()).isEqualTo(0);
+        assertThat(found.getSubmissionRound()).isNull();
     }
 
+    @Test
+    @DisplayName("없는 문서 번호로 잠가 읽으면 빈 값을 돌려준다.")
+    void returnsEmptyForUnknownDocument() {
+        assertThat(documentRepository.findById(Long.MAX_VALUE)).isEmpty();
+    }
 
+    @Test
+    @WithRegularAccount
+    @DisplayName("임시저장 문서를 처음 상신해 저장하면 문서가 IN_PROGRESS, 회차 1이 되고, 기안 부서와 관리 부서가 채워지며, 작업본이 비워지고 version이 1 오른다.")
+    void savesSubmittedDocument() {
+        Document document = submittedDocument();
+
+        documentRepository.saveSubmission(document);
+
+        SavedDocument saved = SavedDocument.findById(jdbcTemplate, document.getDocumentId());
+        assertThat(saved.documentStatus()).isEqualTo("IN_PROGRESS");
+        assertThat(saved.submissionRound()).isEqualTo(1);
+        assertThat(saved.draftDepartmentId()).isEqualTo(document.getDraftDepartmentId());
+        assertThat(saved.managingDepartmentId()).isEqualTo(document.getDraftDepartmentId());
+        assertThat(saved.lastSubmittedAt()).isEqualTo(document.getLastSubmittedAt());
+        assertThat(saved.workingContent()).isNull();
+        assertThat(saved.workingSavedAt()).isNull();
+        assertThat(saved.version()).isEqualTo(1);
+    }
+
+    @Test
+    @WithRegularAccount
+    @DisplayName("상신하면 확정본의 내용 해시와 상신 이력의 내용 해시가 같고, 저장된 확정본 글자로 다시 계산해도 같은 값이 나온다.")
+    void versionAndHistoryShareContentHash() {
+        Document document = submittedDocument();
+
+        documentRepository.saveSubmission(document);
+
+        SavedDocumentVersion version = SavedDocumentVersion.findByDocumentAndRound(jdbcTemplate, document.getDocumentId(), 1);
+        SavedDocumentHistory history = SavedDocumentHistory.findByDocumentAndRound(jdbcTemplate, document.getDocumentId(), 1);
+        String recalculated = ContentHash.of(version.content(), version.formVersionId(), version.rendererVersion()).value();
+        assertThat(history.contentHash()).isEqualTo(version.contentHash());
+        assertThat(recalculated).isEqualTo(version.contentHash());
+        assertThat(history.documentEventType()).isEqualTo("SUBMITTED");
+        assertThat(history.businessActorEmployeeId()).isEqualTo(document.getDrafterEmployeeId());
+        assertThat(history.sessionLoginHistoryId()).isEqualTo(SESSION_LOGIN_HISTORY_ID);
+    }
+
+    @Test
+    @WithRegularAccount
+    @DisplayName("상신하면 확정본에 작업본과 같은 {\"body\": 본문} 모양의 글자, 렌더러 버전 R1, 상신 때의 기안자 서명이 남는다.")
+    void storesVersionContentAndRendererVersion() {
+        Document document = submittedDocument();
+
+        documentRepository.saveSubmission(document);
+
+        SavedDocumentVersion version = SavedDocumentVersion.findByDocumentAndRound(jdbcTemplate, document.getDocumentId(), 1);
+        assertThat(version.content()).isEqualTo(VERSION_CONTENT);
+        assertThat(version.rendererVersion()).isEqualTo("R1");
+        assertThat(version.approvalRuleId()).isEqualTo(document.getNewVersion().approvalRuleId());
+        assertThat(version.drafterName()).isEqualTo("박사원");
+        assertThat(version.drafterDepartmentName()).isEqualTo(DEPARTMENT_NAME);
+        assertThat(version.drafterGradeName()).isEqualTo("사원");
+        assertThat(version.drafterDutyName()).isNull();
+        assertThat(version.createdBy()).isEqualTo(currentAccountProvider.currentAccountId());
+    }
+
+    @Test
+    @WithRegularAccount
+    @DisplayName("부서장이 없는 부서의 사원이 상신하면 본인 결재 칸 하나가 CURRENT로, 상신 시각을 도착 시각으로 저장된다.")
+    void savesFirstApprovalLineAsCurrent() {
+        Document document = submittedDocument();
+
+        documentRepository.saveSubmission(document);
+
+        List<SavedApprovalLine> lines = SavedApprovalLine.findAllByDocument(jdbcTemplate, document.getDocumentId(), 1);
+        Long accountId = currentAccountProvider.currentAccountId();
+        assertThat(lines).hasSize(1);
+        SavedApprovalLine line = lines.getFirst();
+        assertThat(line.step()).isEqualTo(1);
+        assertThat(line.stepDepartmentName()).isEqualTo(DEPARTMENT_NAME);
+        assertThat(line.approvalLineStatus()).isEqualTo("CURRENT");
+        assertThat(line.originalApproverEmployeeId()).isEqualTo(document.getDrafterEmployeeId());
+        assertThat(line.approverEmployeeId()).isEqualTo(document.getDrafterEmployeeId());
+        assertThat(line.arrivedAt()).isEqualTo(document.getLastSubmittedAt());
+        assertThat(line.createdBy()).isEqualTo(accountId);
+        assertThat(line.updatedBy()).isEqualTo(accountId);
+    }
+
+    @Test
+    @WithRegularAccount
+    @DisplayName("상신하는 사이에 다른 곳에서 먼저 저장해 문서 version이 바뀌었으면 DOCUMENT_VERSION_CONFLICT로 거절한다.")
+    void rejectsSubmissionWhenVersionChanged() {
+        Document document = submittedDocument();
+        jdbcTemplate.update("UPDATE document SET version = version + 1 WHERE document_id = ?", document.getDocumentId());
+
+        assertThatThrownBy(() -> documentRepository.saveSubmission(document))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.DOCUMENT_VERSION_CONFLICT);
+    }
+
+    private Document submittedDocument() {
+        Long formId = jdbcTemplate.queryForObject(
+                "SELECT form_id FROM form WHERE form_code = ?", Long.class, FORM_CODE
+        );
+        CurrentFormVersion formVersion = formQueryService.findCurrentByFormId(formId).orElseThrow();
+        Long drafterEmployeeId = jdbcTemplate.queryForObject(
+                "SELECT employee_id FROM account WHERE account_id = ?", Long.class,
+                currentAccountProvider.currentAccountId()
+        );
+        Long departmentId = jdbcTemplate.queryForObject("SELECT MIN(department_id) FROM department", Long.class);
+        Long documentId = documentRepository.save(
+                Document.draft(formVersion, drafterEmployeeId, "휴가 신청", BODY_WITH_QUOTES, true, LocalDateTime.now(clock)));
+
+        Document document = documentRepository.findById(documentId).orElseThrow();
+        document.submit(formVersion, noneRule(formId), affiliation(drafterEmployeeId, departmentId),
+                selfApprovalLine(drafterEmployeeId, departmentId), SESSION_LOGIN_HISTORY_ID, LocalDateTime.now(clock));
+        return document;
+    }
+
+    private ApprovalRule noneRule(long formId) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        Long accountId = currentAccountProvider.currentAccountId();
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbcTemplate.update(connection -> {
+            PreparedStatement statement = connection.prepareStatement("""
+                    INSERT INTO approval_rule (form_id, rule_condition_type, final_approval_department_type, start_date,
+                                               created_at, created_by, updated_at, updated_by, version)
+                    VALUES (?, 'NONE', 'TEAM', ?, ?, ?, ?, ?, 0)
+                    """, Statement.RETURN_GENERATED_KEYS);
+            statement.setObject(1, formId);
+            statement.setObject(2, now.toLocalDate());
+            statement.setObject(3, now);
+            statement.setObject(4, accountId);
+            statement.setObject(5, now);
+            statement.setObject(6, accountId);
+            return statement;
+        }, keyHolder);
+        long approvalRuleId = Objects.requireNonNull(keyHolder.getKey()).longValue();
+        return new ApprovalRule(approvalRuleId, RuleConditionType.NONE, null, null, DepartmentType.TEAM);
+    }
+
+    private EmployeeAffiliation affiliation(long drafterEmployeeId, long departmentId) {
+        return new EmployeeAffiliation(drafterEmployeeId, "박사원", departmentId, DEPARTMENT_NAME,
+                DepartmentType.TEAM, null, "사원");
+    }
+
+    private ApprovalLine selfApprovalLine(long drafterEmployeeId, long departmentId) {
+        ApprovalLineDepartments departments = new ApprovalLineDepartments(
+                List.of(new ChainDepartment(departmentId, DEPARTMENT_NAME, DepartmentType.TEAM, 0)),
+                List.of(),
+                List.of());
+        return departments.createApprovalLine(new ApprovalLineDrafter(drafterEmployeeId, null), DepartmentType.TEAM);
+    }
 }

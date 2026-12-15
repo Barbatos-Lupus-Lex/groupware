@@ -16,6 +16,10 @@
             <arg column="working_content" name="body" javaType="string" typeHandler="com.groupware.document.persistence.WorkingContentTypeHandler"/>
             <arg column="working_saved_at" name="workingSavedAt" javaType="java.time.LocalDateTime"/>
             <arg column="version" name="version" javaType="_int"/>
+            <arg column="submission_round" name="submissionRound" javaType="java.lang.Integer"/>
+            <arg column="draft_department_id" name="draftDepartmentId" javaType="java.lang.Long"/>
+            <arg column="managing_department_id" name="managingDepartmentId" javaType="java.lang.Long"/>
+            <arg column="last_submitted_at" name="lastSubmittedAt" javaType="java.time.LocalDateTime"/>
         </constructor>
     </resultMap>
 
@@ -51,6 +55,26 @@
         )
     </insert>
 
+    <select id="findById" resultMap="documentRow">
+        SELECT d.document_id,
+        d.document_status,
+        d.form_version_id,
+        d.title,
+        d.drafter_employee_id,
+        d.disclosure_scope_type,
+        d.urgent,
+        d.working_content,
+        d.working_saved_at,
+        d.version,
+        d.submission_round,
+        d.draft_department_id,
+        d.managing_department_id,
+        d.last_submitted_at
+        FROM   document AS d
+        WHERE  d.document_id = #{documentId}
+        FOR UPDATE
+    </select>
+
     <select id="findByIdAndDrafter" resultMap="documentRow">
         SELECT document_id,
         document_status,
@@ -61,7 +85,11 @@
         urgent,
         working_content,
         working_saved_at,
-        version
+        version,
+        submission_round,
+        draft_department_id,
+        managing_department_id,
+        last_submitted_at
         FROM document
         WHERE document_id = #{documentId}
         AND drafter_employee_id = #{drafterEmployeeId}
@@ -79,5 +107,24 @@
         WHERE  document_id = #{documentId}
         AND    document_status = 'DRAFT'
         AND    version = #{version}
+    </update>
+
+    <update id="updateSubmission">
+        UPDATE document AS d
+        SET    d.document_status = #{status},
+        d.form_version_id = #{formVersionId},
+        d.disclosure_scope_type = #{disclosureScopeType},
+        d.submission_round = #{submissionRound},
+        d.draft_department_id = #{draftDepartmentId},
+        d.managing_department_id = #{managingDepartmentId},
+        d.last_submitted_at = #{lastSubmittedAt},
+        d.working_content = #{body, typeHandler=com.groupware.document.persistence.WorkingContentTypeHandler},
+        d.working_saved_at = #{workingSavedAt},
+        d.updated_at = #{updatedAt},
+        d.updated_by = #{updatedBy},
+        d.version = d.version + 1
+        WHERE  d.document_id = #{documentId}
+        AND    d.document_status = 'DRAFT'
+        AND    d.version = #{version}
     </update>
 </mapper>

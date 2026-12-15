@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.groupware.document.persistence.ApprovalLineMapper">
+
+    <insert id="insert">
+        INSERT INTO approval_line (
+        document_id,
+        submission_round,
+        step,
+        step_department_name,
+        step_duty_name,
+        approval_line_status,
+        original_approver_employee_id,
+        approver_employee_id,
+        arrived_at,
+        created_at,
+        created_by,
+        updated_at,
+        updated_by
+        ) VALUES (
+        #{documentId},
+        #{submissionRound},
+        #{step},
+        #{stepDepartmentName},
+        #{stepDutyName},
+        #{approvalLineStatus},
+        #{originalApproverEmployeeId},
+        #{approverEmployeeId},
+        #{arrivedAt},
+        #{createdAt},
+        #{createdBy},
+        #{updatedAt},
+        #{updatedBy}
+        )
+    </insert>
+</mapper>

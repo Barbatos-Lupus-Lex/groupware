@@ -17,6 +17,10 @@ record DocumentRow(
         boolean urgent,
         String body,
         LocalDateTime workingSavedAt,
-        int version
+        int version,
+        Integer submissionRound,
+        Long draftDepartmentId,
+        Long managingDepartmentId,
+        LocalDateTime lastSubmittedAt
 ) {
 }

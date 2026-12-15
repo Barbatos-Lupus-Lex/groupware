@@ -10,10 +10,14 @@ import java.util.Optional;
 interface DocumentMapper {
     int insert(Document document);
 
+    Optional<DocumentRow> findById(long documentId);
+
     Optional<DocumentRow> findByIdAndDrafter(
             @Param("documentId") long documentId,
             @Param("drafterEmployeeId") long drafterEmployeeId
     );
 
     int updateDraft(Document document);
+
+    int updateSubmission(Document document);
 }

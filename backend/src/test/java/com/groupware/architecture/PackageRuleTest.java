@@ -19,7 +19,7 @@ public class PackageRuleTest {
             .importPackages("com.groupware");
 
     @ParameterizedTest
-    @ValueSource(strings = {"account", "document"})
+    @ValueSource(strings = {"account", "document", "form", "organization"})
     @DisplayName("다른 도메인은 도메인 바로 아래에 공개한 것만 사용한다.")
     void otherDomainsUseOnlyTopLevelPackage(String domain) {
         String base = "com.groupware." + domain;

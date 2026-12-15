@@ -3,9 +3,10 @@ package com.groupware.document.service;
 import com.groupware.account.AccountQueryService;
 import com.groupware.common.BusinessException;
 import com.groupware.common.ErrorCode;
-import com.groupware.document.domain.CurrentFormVersion;
 import com.groupware.document.domain.Document;
 import com.groupware.document.persistence.DocumentRepository;
+import com.groupware.form.CurrentFormVersion;
+import com.groupware.form.FormQueryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,14 +19,14 @@ import java.time.LocalDateTime;
 public class DocumentDraftService {
 
     private final AccountQueryService accountQueryService;
-    private final FormVersionQueryMapper formVersionQueryMapper;
+    private final FormQueryService formQueryService;
     private final DocumentRepository documentRepository;
     private final Clock clock;
 
     @Transactional
     public DraftCreatedResponse createDraft(long accountId, CreateDraftRequest request) {
         long drafterEmployeeId = findDrafterEmployeeId(accountId);
-        CurrentFormVersion formVersion = formVersionQueryMapper.findCurrentByFormId(request.formId())
+        CurrentFormVersion formVersion = formQueryService.findCurrentByFormId(request.formId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.FORM_NOT_AVAILABLE));
 
         Document document = Document.draft(
