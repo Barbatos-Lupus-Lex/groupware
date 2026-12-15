@@ -4,6 +4,7 @@ import com.groupware.account.WithRegularAccount;
 import com.groupware.common.BusinessException;
 import com.groupware.common.CurrentAccountProvider;
 import com.groupware.common.ErrorCode;
+import com.groupware.document.SavedApprovalLine;
 import com.groupware.document.domain.ApprovalLine;
 import com.groupware.document.domain.ApprovalLineDepartments;
 import com.groupware.document.domain.ApprovalLineDrafter;
@@ -150,29 +151,15 @@ public class DocumentRepositoryTest {
 
         documentRepository.saveSubmission(document);
 
-        Map<String, Object> saved = jdbcTemplate.queryForMap("""
-                SELECT document_status,
-                       submission_round,
-                       draft_department_id,
-                       managing_department_id,
-                       working_content,
-                       working_saved_at,
-                       version
-                FROM   document
-                WHERE  document_id = ?
-                """, document.getDocumentId());
-        LocalDateTime lastSubmittedAt = jdbcTemplate.queryForObject(
-                "SELECT last_submitted_at FROM document WHERE document_id = ?", LocalDateTime.class,
-                document.getDocumentId()
-        );
-        assertThat(saved.get("document_status")).isEqualTo("IN_PROGRESS");
-        assertThat(saved.get("submission_round")).isEqualTo(1);
-        assertThat(saved.get("draft_department_id")).isEqualTo(document.getDraftDepartmentId());
-        assertThat(saved.get("managing_department_id")).isEqualTo(document.getDraftDepartmentId());
-        assertThat(lastSubmittedAt).isEqualTo(document.getLastSubmittedAt());
-        assertThat(saved.get("working_content")).isNull();
-        assertThat(saved.get("working_saved_at")).isNull();
-        assertThat(saved.get("version")).isEqualTo(1);
+        SavedDocument saved = SavedDocument.findById(jdbcTemplate, document.getDocumentId());
+        assertThat(saved.documentStatus()).isEqualTo("IN_PROGRESS");
+        assertThat(saved.submissionRound()).isEqualTo(1);
+        assertThat(saved.draftDepartmentId()).isEqualTo(document.getDraftDepartmentId());
+        assertThat(saved.managingDepartmentId()).isEqualTo(document.getDraftDepartmentId());
+        assertThat(saved.lastSubmittedAt()).isEqualTo(document.getLastSubmittedAt());
+        assertThat(saved.workingContent()).isNull();
+        assertThat(saved.workingSavedAt()).isNull();
+        assertThat(saved.version()).isEqualTo(1);
     }
 
     @Test
@@ -183,31 +170,14 @@ public class DocumentRepositoryTest {
 
         documentRepository.saveSubmission(document);
 
-        Map<String, Object> version = jdbcTemplate.queryForMap("""
-                SELECT content,
-                       form_version_id,
-                       renderer_version,
-                       content_hash
-                FROM   document_version
-                WHERE  document_id = ?
-                AND    submission_round = 1
-                """, document.getDocumentId());
-        Map<String, Object> history = jdbcTemplate.queryForMap("""
-                SELECT document_event_type,
-                       business_actor_employee_id,
-                       session_login_history_id,
-                       content_hash
-                FROM   document_history
-                WHERE  document_id = ?
-                AND    submission_round = 1
-                """, document.getDocumentId());
-        String recalculated = ContentHash.of((String) version.get("content"),
-                (Long) version.get("form_version_id"), (String) version.get("renderer_version")).value();
-        assertThat(history.get("content_hash")).isEqualTo(version.get("content_hash"));
-        assertThat(recalculated).isEqualTo(version.get("content_hash"));
-        assertThat(history.get("document_event_type")).isEqualTo("SUBMITTED");
-        assertThat(history.get("business_actor_employee_id")).isEqualTo(document.getDrafterEmployeeId());
-        assertThat(history.get("session_login_history_id")).isEqualTo(SESSION_LOGIN_HISTORY_ID);
+        SavedDocumentVersion version = SavedDocumentVersion.findByDocumentAndRound(jdbcTemplate, document.getDocumentId(), 1);
+        SavedDocumentHistory history = SavedDocumentHistory.findByDocumentAndRound(jdbcTemplate, document.getDocumentId(), 1);
+        String recalculated = ContentHash.of(version.content(), version.formVersionId(), version.rendererVersion()).value();
+        assertThat(history.contentHash()).isEqualTo(version.contentHash());
+        assertThat(recalculated).isEqualTo(version.contentHash());
+        assertThat(history.documentEventType()).isEqualTo("SUBMITTED");
+        assertThat(history.businessActorEmployeeId()).isEqualTo(document.getDrafterEmployeeId());
+        assertThat(history.sessionLoginHistoryId()).isEqualTo(SESSION_LOGIN_HISTORY_ID);
     }
 
     @Test
@@ -218,27 +188,15 @@ public class DocumentRepositoryTest {
 
         documentRepository.saveSubmission(document);
 
-        Map<String, Object> version = jdbcTemplate.queryForMap("""
-                SELECT content,
-                       renderer_version,
-                       approval_rule_id,
-                       drafter_name,
-                       drafter_department_name,
-                       drafter_grade_name,
-                       drafter_duty_name,
-                       created_by
-                FROM   document_version
-                WHERE  document_id = ?
-                AND    submission_round = 1
-                """, document.getDocumentId());
-        assertThat(version.get("content")).isEqualTo(VERSION_CONTENT);
-        assertThat(version.get("renderer_version")).isEqualTo("R1");
-        assertThat(version.get("approval_rule_id")).isEqualTo(document.getNewVersion().approvalRuleId());
-        assertThat(version.get("drafter_name")).isEqualTo("박사원");
-        assertThat(version.get("drafter_department_name")).isEqualTo(DEPARTMENT_NAME);
-        assertThat(version.get("drafter_grade_name")).isEqualTo("사원");
-        assertThat(version.get("drafter_duty_name")).isNull();
-        assertThat(version.get("created_by")).isEqualTo(currentAccountProvider.currentAccountId());
+        SavedDocumentVersion version = SavedDocumentVersion.findByDocumentAndRound(jdbcTemplate, document.getDocumentId(), 1);
+        assertThat(version.content()).isEqualTo(VERSION_CONTENT);
+        assertThat(version.rendererVersion()).isEqualTo("R1");
+        assertThat(version.approvalRuleId()).isEqualTo(document.getNewVersion().approvalRuleId());
+        assertThat(version.drafterName()).isEqualTo("박사원");
+        assertThat(version.drafterDepartmentName()).isEqualTo(DEPARTMENT_NAME);
+        assertThat(version.drafterGradeName()).isEqualTo("사원");
+        assertThat(version.drafterDutyName()).isNull();
+        assertThat(version.createdBy()).isEqualTo(currentAccountProvider.currentAccountId());
     }
 
     @Test
@@ -249,33 +207,18 @@ public class DocumentRepositoryTest {
 
         documentRepository.saveSubmission(document);
 
-        List<Map<String, Object>> lines = jdbcTemplate.queryForList("""
-                SELECT step,
-                       step_department_name,
-                       approval_line_status,
-                       original_approver_employee_id,
-                       approver_employee_id,
-                       created_by,
-                       updated_by
-                FROM   approval_line
-                WHERE  document_id = ?
-                AND    submission_round = 1
-                """, document.getDocumentId());
-        LocalDateTime arrivedAt = jdbcTemplate.queryForObject(
-                "SELECT arrived_at FROM approval_line WHERE document_id = ? AND submission_round = 1 AND step = 1",
-                LocalDateTime.class, document.getDocumentId()
-        );
+        List<SavedApprovalLine> lines = SavedApprovalLine.findAllByDocument(jdbcTemplate, document.getDocumentId(), 1);
         Long accountId = currentAccountProvider.currentAccountId();
         assertThat(lines).hasSize(1);
-        Map<String, Object> line = lines.getFirst();
-        assertThat(line.get("step")).isEqualTo(1);
-        assertThat(line.get("step_department_name")).isEqualTo(DEPARTMENT_NAME);
-        assertThat(line.get("approval_line_status")).isEqualTo("CURRENT");
-        assertThat(line.get("original_approver_employee_id")).isEqualTo(document.getDrafterEmployeeId());
-        assertThat(line.get("approver_employee_id")).isEqualTo(document.getDrafterEmployeeId());
-        assertThat(arrivedAt).isEqualTo(document.getLastSubmittedAt());
-        assertThat(line.get("created_by")).isEqualTo(accountId);
-        assertThat(line.get("updated_by")).isEqualTo(accountId);
+        SavedApprovalLine line = lines.getFirst();
+        assertThat(line.step()).isEqualTo(1);
+        assertThat(line.stepDepartmentName()).isEqualTo(DEPARTMENT_NAME);
+        assertThat(line.approvalLineStatus()).isEqualTo("CURRENT");
+        assertThat(line.originalApproverEmployeeId()).isEqualTo(document.getDrafterEmployeeId());
+        assertThat(line.approverEmployeeId()).isEqualTo(document.getDrafterEmployeeId());
+        assertThat(line.arrivedAt()).isEqualTo(document.getLastSubmittedAt());
+        assertThat(line.createdBy()).isEqualTo(accountId);
+        assertThat(line.updatedBy()).isEqualTo(accountId);
     }
 
     @Test
