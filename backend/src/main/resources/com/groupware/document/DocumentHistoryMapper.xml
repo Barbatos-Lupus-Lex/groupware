@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.groupware.document.persistence.DocumentHistoryMapper">
+
+    <insert id="insert">
+        INSERT INTO document_history (
+        document_id,
+        submission_round,
+        document_event_type,
+        business_actor_employee_id,
+        session_login_history_id,
+        content_hash,
+        created_at,
+        created_by
+        ) VALUES (
+        #{documentId},
+        #{submissionRound},
+        #{documentEventType},
+        #{businessActorEmployeeId},
+        #{sessionLoginHistoryId},
+        #{contentHash},
+        #{createdAt},
+        #{createdBy}
+        )
+    </insert>
+</mapper>

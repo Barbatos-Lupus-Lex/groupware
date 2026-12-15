@@ -18,4 +18,6 @@ interface DocumentMapper {
     );
 
     int updateDraft(Document document);
+
+    int updateSubmission(Document document);
 }

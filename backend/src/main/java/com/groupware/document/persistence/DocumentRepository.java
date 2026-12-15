@@ -2,6 +2,7 @@ package com.groupware.document.persistence;
 
 import com.groupware.common.BusinessException;
 import com.groupware.common.ErrorCode;
+import com.groupware.document.domain.ApprovalLineStep;
 import com.groupware.document.domain.Document;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
@@ -13,6 +14,9 @@ import java.util.Optional;
 public class DocumentRepository {
 
     private final DocumentMapper documentMapper;
+    private final DocumentVersionMapper documentVersionMapper;
+    private final ApprovalLineMapper approvalLineMapper;
+    private final DocumentHistoryMapper documentHistoryMapper;
 
     public Long save(Document document) {
         documentMapper.insert(document);
@@ -44,5 +48,22 @@ public class DocumentRepository {
         }
 
         return document.getVersion() + 1;
+    }
+
+    public void saveSubmission(Document document) {
+        DocumentVersionInsert documentVersion = new DocumentVersionInsert(document.getDocumentId(), document.getNewVersion());
+        documentVersionMapper.insert(documentVersion);
+        for (ApprovalLineStep approvalLineStep : document.getApprovalLineSteps()) {
+            approvalLineMapper.insert(new ApprovalLineInsert(documentVersion, approvalLineStep));
+        }
+        documentHistoryMapper.insert(new DocumentHistoryInsert(documentVersion, document.getNewHistory()));
+        updateSubmittedDocument(document);
+    }
+
+    private void updateSubmittedDocument(Document document) {
+        int updatedRows = documentMapper.updateSubmission(document);
+        if (updatedRows != 1) {
+            throw new BusinessException(ErrorCode.DOCUMENT_VERSION_CONFLICT);
+        }
     }
 }

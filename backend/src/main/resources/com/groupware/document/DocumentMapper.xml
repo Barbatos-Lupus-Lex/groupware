@@ -108,4 +108,23 @@
         AND    document_status = 'DRAFT'
         AND    version = #{version}
     </update>
+
+    <update id="updateSubmission">
+        UPDATE document AS d
+        SET    d.document_status = #{status},
+        d.form_version_id = #{formVersionId},
+        d.disclosure_scope_type = #{disclosureScopeType},
+        d.submission_round = #{submissionRound},
+        d.draft_department_id = #{draftDepartmentId},
+        d.managing_department_id = #{managingDepartmentId},
+        d.last_submitted_at = #{lastSubmittedAt},
+        d.working_content = #{body, typeHandler=com.groupware.document.persistence.WorkingContentTypeHandler},
+        d.working_saved_at = #{workingSavedAt},
+        d.updated_at = #{updatedAt},
+        d.updated_by = #{updatedBy},
+        d.version = d.version + 1
+        WHERE  d.document_id = #{documentId}
+        AND    d.document_status = 'DRAFT'
+        AND    d.version = #{version}
+    </update>
 </mapper>
