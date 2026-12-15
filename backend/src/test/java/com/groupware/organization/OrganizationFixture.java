@@ -16,7 +16,7 @@ import java.util.UUID;
 /**
  * OrganizationQueryServiceTest에서 쓸 데이터를 개발 DB에 넣는다.
  */
-class OrganizationFixture {
+public class OrganizationFixture {
 
     private static final String REASON = "조직 조회 테스트";
     // 재직자는 생년월일이 꼭 있어야 한다(ck_employee_birth_date_archived). 실제 개인정보가 아닌 고정된 가짜 값이다.
@@ -45,19 +45,19 @@ class OrganizationFixture {
      * 기존 회사 루트를 찾고, 새 부서 이력이 가리킬 개편 행을 하나 넣은 뒤 Fixture를 돌려준다.
      * startDate는 부서·직급 이름·소속·직급 기간이 시작하는 날이고, baseDate는 테스트의 기준일이다.
      */
-    static OrganizationFixture prepare(JdbcTemplate jdbcTemplate, long accountId, Clock clock,
-                                       LocalDate startDate, LocalDate baseDate) {
+    public static OrganizationFixture prepare(JdbcTemplate jdbcTemplate, long accountId, Clock clock,
+                                              LocalDate startDate, LocalDate baseDate) {
         LocalDateTime now = LocalDateTime.now(clock);
         long companyId = findCompany(jdbcTemplate, baseDate);
         long reorganizationId = insertReorganization(jdbcTemplate, accountId, now, startDate);
         return new OrganizationFixture(jdbcTemplate, accountId, now, startDate, companyId, reorganizationId);
     }
 
-    long companyId() {
+    public long companyId() {
         return companyId;
     }
 
-    FixtureGrade grade() {
+    public FixtureGrade grade() {
         String name = "테스트직급 " + suffix;
         long gradeId = insert(jdbcTemplate, """
                 INSERT INTO grade (grade_name, display_order, active,
@@ -75,7 +75,7 @@ class OrganizationFixture {
      * 부서 행과 부서 이력 행을 함께 넣는다.
      * 상위 부서가 있는 부서 이력은 개편 ID가 꼭 있어야 하므로(ck_department_history_reorganization) 준비 때 만든 개편을 쓴다.
      */
-    FixtureDepartment department(String label, DepartmentType type, long parentDepartmentId) {
+    public FixtureDepartment department(String label, DepartmentType type, long parentDepartmentId) {
         int number = ++sequence;
         String name = label + " " + suffix;
         String code = "D" + number + "-" + suffix;
@@ -93,7 +93,7 @@ class OrganizationFixture {
         return new FixtureDepartment(departmentId, name);
     }
 
-    long employee(String name, long departmentId, long gradeId) {
+    public long employee(String name, long departmentId, long gradeId) {
         return employee(name, departmentId, gradeId, null);
     }
 
@@ -127,7 +127,7 @@ class OrganizationFixture {
     /**
      * 보직 발령과 보직 기간을 넣는다. dutyEndDate는 그날을 포함하지 않으며, 끝이 없으면 null을 넘긴다.
      */
-    void duty(long employeeId, long departmentId, DutyType dutyType, LocalDate dutyStartDate, LocalDate dutyEndDate) {
+    public void duty(long employeeId, long departmentId, DutyType dutyType, LocalDate dutyStartDate, LocalDate dutyEndDate) {
         long appointmentId = appointment(employeeId, "REASSIGNMENT", dutyStartDate);
         insert(jdbcTemplate, """
                 INSERT INTO duty_assignment (department_id, employee_id, duty_type, start_date, end_date, appointment_id,
@@ -225,9 +225,9 @@ class OrganizationFixture {
         return Objects.requireNonNull(keyHolder.getKey()).longValue();
     }
 
-    record FixtureDepartment(long id, String name) {
+    public record FixtureDepartment(long id, String name) {
     }
 
-    record FixtureGrade(long id, String name) {
+    public record FixtureGrade(long id, String name) {
     }
 }

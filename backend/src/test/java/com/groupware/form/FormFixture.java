@@ -17,7 +17,7 @@ import java.util.UUID;
 /**
  * FormQueryServiceTest에서 쓸 양식 / 양식 버전 / 전결 규칙을 개발 DB에 넣는다.
  */
-class FormFixture {
+public class FormFixture {
 
     private static final String TEMPLATE = "{}";
 
@@ -33,11 +33,11 @@ class FormFixture {
         this.now = now;
     }
 
-    static FormFixture prepare(JdbcTemplate jdbcTemplate, long accountId, Clock clock) {
+    public static FormFixture prepare(JdbcTemplate jdbcTemplate, long accountId, Clock clock) {
         return new FormFixture(jdbcTemplate, accountId, LocalDateTime.now(clock));
     }
 
-    long activeForm() {
+    public long activeForm() {
         return form("Y");
     }
 
@@ -48,7 +48,7 @@ class FormFixture {
     /**
      * 양식 버전을 넣는다. 번호는 한 양식 안에서 겹치면 안 된다(x_form_version_number).u
      */
-    long formVersion(long formId, int formVersionNumber) {
+    public long formVersion(long formId, int formVersionNumber) {
         return insert(jdbcTemplate, """
                 INSERT INTO form_version (form_id, form_version_number, form_name, template,
                                           disclosure_scope_type, created_at, created_by)
@@ -60,9 +60,9 @@ class FormFixture {
      * 전결 규칙을 넣는다. NONE이면 범위 두 칸에 null을 넘긴다(ck_approval_rule_condition).
      * endDate는 그날을 포함하지 않으며, 끝이 없으면 null을 넘긴다.
      */
-    long approvalRule(long formId, RuleConditionType ruleConditionType,
-                      BigDecimal conditionMinValue, BigDecimal conditionMaxValue,
-                      DepartmentType finalApprovalDepartmentType, LocalDate startDate, LocalDate endDate) {
+    public long approvalRule(long formId, RuleConditionType ruleConditionType,
+                             BigDecimal conditionMinValue, BigDecimal conditionMaxValue,
+                             DepartmentType finalApprovalDepartmentType, LocalDate startDate, LocalDate endDate) {
         return insert(jdbcTemplate, """
                 INSERT INTO approval_rule (form_id, rule_condition_type, condition_min_value, condition_max_value,
                                            final_approval_department_type, start_date, end_date,
