@@ -1,7 +1,9 @@
 package com.groupware.document.domain;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 public final class ApprovalLine {
 
@@ -33,6 +35,15 @@ public final class ApprovalLine {
     public List<ApprovalStep> steps() {
         return List.copyOf(steps);
     }
+
+    List<ApprovalLineStep> toApprovalLineSteps(LocalDateTime submittedAt) {
+        ApprovalLineStep currentStep = ApprovalLineStep.current(steps.getFirst(), submittedAt);
+        Stream<ApprovalLineStep> waitingSteps = steps.stream()
+                .skip(1)
+                .map(step -> ApprovalLineStep.waiting(step));
+        return Stream.concat(Stream.of(currentStep), waitingSteps).toList();
+    }
+
 
     private boolean isLastApprover(ApprovalCandidate holder) {
         return !steps.isEmpty() && steps.getLast().hasApprover(holder.employeeId());

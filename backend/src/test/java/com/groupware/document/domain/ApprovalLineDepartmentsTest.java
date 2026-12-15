@@ -10,6 +10,9 @@ import com.groupware.organization.SeatHolder;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import static org.assertj.core.api.Assertions.tuple;
+
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -33,6 +36,8 @@ public class ApprovalLineDepartmentsTest {
     private static final long OFFICE = 200L;
     private static final long DIVISION = 300L;
     private static final long COMPANY = 400L;
+
+    private static final LocalDateTime SUBMITTED_AT = LocalDateTime.of(2026, 12, 15, 9, 30, 0);
 
     //기안자를 만듬
     private static final ApprovalLineDrafter STAFF = new ApprovalLineDrafter(DRAFTER, null);
@@ -187,13 +192,56 @@ public class ApprovalLineDepartmentsTest {
                 .isEqualTo(ErrorCode.APPROVAL_LINE_UNAVAILABLE);
     }
 
+
+    @Test
+    @DisplayName("상신하면 첫 칸은 차례이고 도착 시각이 상신 시각이며, 나머지 칸은 대기이고 도착 시각이 없다.")
+    void firstStepIsCurrentAndOthersAreWaiting() {
+        ApprovalLine approvalLine = approvalLine(STAFF, List.of(head(TEAM_HEAD)), List.of(), DepartmentType.OFFICE);
+
+        List<ApprovalLineStep> lineSteps = approvalLine.toApprovalLineSteps(SUBMITTED_AT);
+
+        assertThat(lineSteps)
+                .extracting(lineStep -> lineStep.getStatus(), lineStep -> lineStep.getArrivedAt())
+                .containsExactly(
+                        tuple(ApprovalLineStatus.CURRENT, SUBMITTED_AT),
+                        tuple(ApprovalLineStatus.WAITING, null)
+                );
+    }
+
+    @Test
+    @DisplayName("팀장이 휴직이면 결재 칸에 원결재자는 팀장, 결재자는 직무대리로 그대로 담긴다.")
+    void copiesStepValuesWithoutSwapping() {
+        ApprovalLine approvalLine = approvalLine(
+                STAFF, List.of(headOnLeave(TEAM_HEAD)), List.of(acting(1, ACTING)), DepartmentType.TEAM);
+
+        List<ApprovalLineStep> lineSteps = approvalLine.toApprovalLineSteps(SUBMITTED_AT);
+
+        assertThat(lineSteps)
+                .extracting(
+                        lineStep -> lineStep.getStep(),
+                        lineStep -> lineStep.getStepDepartmentName(),
+                        lineStep -> lineStep.getStepDutyName(),
+                        lineStep -> lineStep.getOriginalApproverEmployeeId(),
+                        lineStep -> lineStep.getApproverEmployeeId()
+                )
+                .containsExactly(tuple(1, "인사팀", "팀장", TEAM_HEAD, ACTING));
+    }
+
+    private static ApprovalLine approvalLine(ApprovalLineDrafter drafter,
+                                             List<SeatHolder> teamSeats,
+                                             List<ActingEmployee> teamActing,
+                                             DepartmentType decisionLevel
+    ) {
+        return new ApprovalLineDepartments(chain(), withUpperHeads(teamSeats), teamActing)
+                .createApprovalLine(drafter, decisionLevel);
+    }
+
     private static List<ApprovalStep> createApprovalLine(ApprovalLineDrafter drafter,
                                                          List<SeatHolder> teamSeats,
                                                          List<ActingEmployee> teamActing,
                                                          DepartmentType decisionLevel
     ) {
-        return new ApprovalLineDepartments(chain(), withUpperHeads(teamSeats), teamActing)
-                .createApprovalLine(drafter, decisionLevel).steps();
+        return approvalLine(drafter, teamSeats, teamActing, decisionLevel).steps();
     }
 
     private static List<ChainDepartment> chain() {
