@@ -3,6 +3,7 @@ package com.groupware.document.web;
 import com.groupware.account.AuthenticatedAccount;
 import com.groupware.form.FormFixture;
 import com.groupware.form.RuleConditionType;
+import com.groupware.numbering.NumberingService;
 import com.groupware.organization.DepartmentType;
 import com.groupware.organization.DutyType;
 import com.groupware.organization.OrganizationFixture;
@@ -22,6 +23,7 @@ import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
@@ -38,6 +40,8 @@ import java.util.Objects;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -57,9 +61,16 @@ public class DocumentApproveControllerTest {
     private final JdbcTemplate jdbcTemplate;
     private final Clock clock;
 
+    @MockitoSpyBean
+    private NumberingService numberingService;
+
     private long firstRegularAccountId;
+    private FormFixture form;
     private long formId;
     private OrganizationFixture organization;
+    private FixtureGrade grade;
+    private FixtureDepartment office;
+    private FixtureDepartment team;
     private long teamHeadId;
     private long officeHeadId;
     private long proxyId;
@@ -80,15 +91,15 @@ public class DocumentApproveControllerTest {
         firstRegularAccountId = findFirstRegularAccountId();
         LocalDate today = LocalDate.now(clock);
 
-        FormFixture form = FormFixture.prepare(jdbcTemplate, firstRegularAccountId, clock);
+        form = FormFixture.prepare(jdbcTemplate, firstRegularAccountId, clock);
         formId = form.activeForm();
         form.formVersion(formId, 1);
         form.approvalRule(formId, RuleConditionType.NONE, null, null, DepartmentType.OFFICE, today, null);
 
         organization = OrganizationFixture.prepare(jdbcTemplate, firstRegularAccountId, clock, today, today);
-        FixtureGrade grade = organization.grade();
-        FixtureDepartment office = organization.department("실", DepartmentType.OFFICE, organization.companyId());
-        FixtureDepartment team = organization.department("팀", DepartmentType.TEAM, office.id());
+        grade = organization.grade();
+        office = organization.department("실", DepartmentType.OFFICE, organization.companyId());
+        team = organization.department("팀", DepartmentType.TEAM, office.id());
 
         officeHeadId = organization.employee("실장B", office.id(), grade.id());
         organization.duty(officeHeadId, office.id(), DutyType.HEAD, today, null);
@@ -111,7 +122,8 @@ public class DocumentApproveControllerTest {
         approve(teamHeadAccountId, documentId, approveJson(1, "확인했습니다"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("IN_PROGRESS"))
-                .andExpect(jsonPath("$.submissionRound").value(1));
+                .andExpect(jsonPath("$.submissionRound").value(1))
+                .andExpect(jsonPath("$.documentNo").doesNotExist());
 
         Map<String, Object> first = line(documentId, 1);
         assertThat(first.get("approval_line_status")).isEqualTo("APPROVED");
@@ -212,13 +224,82 @@ public class DocumentApproveControllerTest {
                 .andExpect(jsonPath("$.code").value("APPROVER_NOT_EMPLOYEE"));
     }
 
+    @Test
+    @DisplayName("마지막 칸인 실장이 승인하면 200과 COMPLETED, '관리 부서 이름-연도-일련번호' 문서 번호를 돌려주고, 문서 완료와 완료 이력이 저장된다.")
+    void officeHeadFinalApprovalCompletesDocument() throws Exception {
+        long documentId = submittedDocument();
+        approve(teamHeadAccountId, documentId, approveJson(1, null))
+                .andExpect(status().isOk());
+        String expectedDocumentNo = team.name() + "-" + LocalDate.now(clock).getYear() + "-0001";
+
+        approve(officeHeadAccountId, documentId, approveJson(1, null))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.documentNo").value(expectedDocumentNo));
+
+        Map<String, Object> document = jdbcTemplate.queryForMap(
+                "SELECT document_status, document_no FROM document WHERE document_id = ?", documentId);
+        assertThat(document.get("document_status")).isEqualTo("COMPLETED");
+        assertThat(document.get("document_no")).isEqualTo(expectedDocumentNo);
+        assertThat(line(documentId, 2).get("approval_line_status")).isEqualTo("APPROVED");
+        assertThat(finalApprovedHistoryCount(documentId)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("부서장이 없는 팀의 기안자가 팀 전결 양식을 상신하면 본인 칸 하나뿐이고, 그 칸을 승인하면 바로 COMPLETED와 문서 번호를 돌려준다.")
+    void drafterAloneCompletesDocument() throws Exception {
+        long soloFormId = form.activeForm();
+        form.formVersion(soloFormId, 1);
+        form.approvalRule(soloFormId, RuleConditionType.NONE, null, null, DepartmentType.TEAM,
+                LocalDate.now(clock), null);
+        FixtureDepartment soloTeam = organization.department("단독팀", DepartmentType.TEAM, organization.companyId());
+        long soloDrafterAccountId = insertAccount(organization.employee("단독기안자E", soloTeam.id(), grade.id()));
+        long documentId = submittedDocument(soloDrafterAccountId, soloFormId);
+        String expectedDocumentNo = soloTeam.name() + "-" + LocalDate.now(clock).getYear() + "-0001";
+
+        approve(soloDrafterAccountId, documentId, approveJson(1, null))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.documentNo").value(expectedDocumentNo));
+
+        assertThat(line(documentId, 1).get("approval_process_type")).isEqualTo("SELF");
+        assertThat(finalApprovedHistoryCount(documentId)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("채번 레코드를 준비한 뒤 문서를 잠그기 전에 관리 부서가 바뀌어 레코드가 없으면 409와 DOCUMENT_MANAGING_DEPARTMENT_CHANGED를 돌려주고, 문서는 결재 중으로 남는다.")
+    void managingDepartmentChangedAfterPreparationReturnsConflict() throws Exception {
+        long documentId = submittedDocument();
+        approve(teamHeadAccountId, documentId, approveJson(1, null))
+                .andExpect(status().isOk());
+        FixtureDepartment movedTeam = organization.department("옮긴팀", DepartmentType.TEAM, office.id());
+        doAnswer(invocation -> {
+            invocation.callRealMethod();
+            jdbcTemplate.update("UPDATE document SET managing_department_id = ? WHERE document_id = ?",
+                    movedTeam.id(), documentId);
+            return null;
+        }).when(numberingService).prepare(any());
+
+        approve(officeHeadAccountId, documentId, approveJson(1, null))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("DOCUMENT_MANAGING_DEPARTMENT_CHANGED"));
+
+        assertThat(jdbcTemplate.queryForObject("SELECT document_status FROM document WHERE document_id = ?",
+                String.class, documentId)).isEqualTo("IN_PROGRESS");
+        assertThat(finalApprovedHistoryCount(documentId)).isZero();
+    }
+
     private long submittedDocument() throws Exception {
+        return submittedDocument(drafterAccountId, formId);
+    }
+
+    private long submittedDocument(long accountId, long documentFormId) throws Exception {
         String body = """
                 {"formId": %d, "title": "휴가 신청", "workingContent": {"body": "휴가를 신청합니다."}, "urgent": false}"""
-                .formatted(formId);
+                .formatted(documentFormId);
         MvcResult result = mockMvc.perform(post("/api/documents")
                         .with(csrf())
-                        .with(authentication(loggedIn(drafterAccountId)))
+                        .with(authentication(loggedIn(accountId)))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isCreated())
@@ -227,7 +308,7 @@ public class DocumentApproveControllerTest {
                 .read("$.documentId", Long.class);
         mockMvc.perform(post("/api/documents/" + documentId + "/submit")
                         .with(csrf())
-                        .with(authentication(loggedIn(drafterAccountId)))
+                        .with(authentication(loggedIn(accountId)))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"version\": 0}"))
                 .andExpect(status().isOk());
@@ -258,6 +339,13 @@ public class DocumentApproveControllerTest {
                 FROM   approval_line
                 WHERE  document_id = ? AND submission_round = 1 AND step = ?
                 """, documentId, step);
+    }
+
+    private int finalApprovedHistoryCount(long documentId) {
+        return Objects.requireNonNull(jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM document_history
+                WHERE  document_id = ? AND document_event_type = 'FINAL_APPROVED'
+                """, Integer.class, documentId));
     }
 
     private Authentication loggedIn(long accountId) {

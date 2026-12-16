@@ -5,6 +5,7 @@ import com.groupware.document.domain.DocumentStatus;
 public record DocumentApprovedResponse(
         long documentId,
         DocumentStatus status,
-        int submissionRound
+        int submissionRound,
+        String documentNo
 ) {
 }
