@@ -26,7 +26,8 @@ public enum ErrorCode {
     PROXY_ASSIGNMENT_OVERLAPPED(HttpStatus.CONFLICT, "대결 배정이 겹쳐 처리할 수 없습니다. 관리자에게 문의해 주세요."),
     APPROVER_NOT_EMPLOYEE(HttpStatus.FORBIDDEN, "사원 계정만 결재할 수 있습니다."),
     APPROVER_NOT_AFFILIATED(HttpStatus.CONFLICT, "소속 정보를 찾을 수 없어 결재할 수 없습니다. 관리자에게 문의해 주세요."),
-    DOCUMENT_MANAGING_DEPARTMENT_CHANGED(HttpStatus.CONFLICT, "이 문서를 맡은 부서가 방금 바뀌었습니다. 다시 승인하면 바뀐 부서의 문서 번호로 완료됩니다.");
+    DOCUMENT_MANAGING_DEPARTMENT_CHANGED(HttpStatus.CONFLICT, "이 문서를 맡은 부서가 방금 바뀌었습니다. 다시 승인하면 바뀐 부서의 문서 번호로 완료됩니다."),
+    TRY_AGAIN_LATER(HttpStatus.CONFLICT, "잠시 후 다시 시도해 주세요.");
 
     private final HttpStatus status;
     private final String message;

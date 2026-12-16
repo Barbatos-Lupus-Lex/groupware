@@ -3,6 +3,7 @@ package com.groupware.web;
 import com.groupware.common.BusinessException;
 import com.groupware.common.ErrorCode;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -58,6 +59,14 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleAuthenticationException(AuthenticationException exception) {
         ErrorCode errorCode = ErrorCode.UNAUTHORIZED;
         log.warn("인증 필요: code = {}", errorCode.name());
+        return toProblemDetail(errorCode);
+    }
+
+    @ExceptionHandler(PessimisticLockingFailureException.class)
+    public ProblemDetail handleLockFailure(PessimisticLockingFailureException exception) {
+        ErrorCode errorCode = ErrorCode.TRY_AGAIN_LATER;
+        log.warn("락 대기 초과 또는 교착: code = {}, exception = {}", errorCode.name(),
+                exception.getClass().getSimpleName(), exception);
         return toProblemDetail(errorCode);
     }
 
