@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.groupware.numbering.NumberingMapper">
+    <select id="exists" resultType="boolean">
+        SELECT EXISTS (
+        SELECT 1
+        FROM   numbering
+        WHERE  numbering_type = #{numberingType}
+        AND    scope_id = #{scopeId}
+        AND    period_year = #{periodYear}
+        )
+    </select>
+
+    <insert id="insert">
+        INSERT INTO numbering (
+        numbering_type,
+        scope_id,
+        period_year,
+        next_number,
+        created_at,
+        created_by,
+        updated_at,
+        updated_by
+        ) VALUES (
+        #{numberingType},
+        #{scopeId},
+        #{periodYear},
+        1,
+        #{createdAt},
+        #{createdBy},
+        #{updatedAt},
+        #{updatedBy}
+        )
+    </insert>
+
+    <select id="findNextNumberForUpdate" resultType="int">
+        SELECT next_number
+        FROM   numbering
+        WHERE  numbering_type = #{numberingType}
+        AND    scope_id = #{scopeId}
+        AND    period_year = #{periodYear}
+        FOR UPDATE
+    </select>
+
+    <update id="advance">
+        UPDATE numbering
+        SET    next_number = next_number + 1,
+        updated_at = #{updatedAt},
+        updated_by = #{updatedBy}
+        WHERE  numbering_type = #{numberingType}
+        AND    scope_id = #{scopeId}
+        AND    period_year = #{periodYear}
+    </update>
+</mapper>
