@@ -1,5 +1,6 @@
 package com.groupware.organization;
 
+//조직에서 맡은 직책을 나타내는 enum
 public enum DutyType {
     HEAD,
     DEPUTY_HEAD,

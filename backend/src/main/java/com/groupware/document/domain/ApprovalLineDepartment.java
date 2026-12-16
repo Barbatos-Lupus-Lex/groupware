@@ -50,32 +50,36 @@ public record ApprovalLineDepartment(
     }
 
     ApprovalStep stepHeldBy(int step, ApprovalCandidate holder) {
-        return new ApprovalStep(step, department.departmentName(), department.departmentType().titleOf(DutyType.HEAD),
-                originalApproverOf(holder), holder.employeeId());
+        return new ApprovalStep(step, department.departmentName(), department.departmentType(),
+                department.departmentType().titleOf(DutyType.HEAD), originalApproverOf(holder), holder.employeeId(),
+                holder.approverType());
     }
 
     ApprovalStep selfApprovalStep(int step, ApprovalLineDrafter drafter) {
-        return new ApprovalStep(step, department.departmentName(), drafter.seatTitleIn(department.departmentType()),
-                drafter.employeeId(), drafter.employeeId());
+        return new ApprovalStep(step, department.departmentName(), department.departmentType(),
+                drafter.seatTitleIn(department.departmentType()), drafter.employeeId(), drafter.employeeId(),
+                ApproverType.DRAFTER);
     }
 
     private List<ApprovalCandidate> candidatesInSeatOrder() {
         List<ApprovalCandidate> candidates = new ArrayList<>();
-        candidateOf(DutyType.HEAD).ifPresent(head -> candidates.add(head));
-        actingEmployees.forEach(acting -> candidates.add(new ApprovalCandidate(acting.actingEmployeeId(), acting.onLeave())));
-        candidateOf(DutyType.DEPUTY_HEAD).ifPresent(deputyHead -> candidates.add(deputyHead));
+        seatHolderOf(DutyType.HEAD).ifPresent(head -> candidates.add(
+                new ApprovalCandidate(head.employeeId(), head.onLeave(), ApproverType.HEAD)));
+        actingEmployees.forEach(acting -> candidates.add(
+                new ApprovalCandidate(acting.actingEmployeeId(), acting.onLeave(), ApproverType.ACTING)));
+        seatHolderOf(DutyType.DEPUTY_HEAD).ifPresent(deputyHead -> candidates.add(
+                new ApprovalCandidate(deputyHead.employeeId(), deputyHead.onLeave(), ApproverType.DEPUTY_HEAD)));
         return candidates;
     }
 
-    private Optional<ApprovalCandidate> candidateOf(DutyType dutyType) {
+    private Optional<SeatHolder> seatHolderOf(DutyType dutyType) {
         return seatHolders.stream()
                 .filter(holder -> holder.dutyType() == dutyType)
-                .findFirst()
-                .map(holder -> new ApprovalCandidate(holder.employeeId(), holder.onLeave()));
+                .findFirst();
     }
 
     private Long originalApproverOf(ApprovalCandidate holder) {
-        return candidateOf(DutyType.HEAD)
+        return seatHolderOf(DutyType.HEAD)
                 .filter(head -> head.onLeave())
                 .map(head -> head.employeeId())
                 .orElse(holder.employeeId());

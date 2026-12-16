@@ -1,14 +1,17 @@
 package com.groupware.document.domain;
 
+import com.groupware.organization.DepartmentType;
+
 import java.util.Objects;
 
 public record ApprovalStep(
         int step,
         String stepDepartmentName,
+        DepartmentType stepDepartmentType,
         String stepDutyName,
         Long originalApproverEmployeeId,
-        Long approverEmployeeId
-
+        Long approverEmployeeId,
+        ApproverType approverType
 ) {
 
     public ApprovalStep {
@@ -16,11 +19,9 @@ public record ApprovalStep(
             throw new IllegalArgumentException("결재 칸의 차례는 1부터 시작합니다.");
         }
         Objects.requireNonNull(stepDepartmentName, "stepDepartmentName");
+        Objects.requireNonNull(stepDepartmentType, "stepDepartmentType");
         Objects.requireNonNull(originalApproverEmployeeId, "originalApproverEmployeeId");
         Objects.requireNonNull(approverEmployeeId, "approverEmployeeId");
-    }
-
-    boolean hasApprover(Long employeeId) {
-        return approverEmployeeId.equals(employeeId);
+        Objects.requireNonNull(approverType, "approverType");
     }
 }

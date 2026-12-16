@@ -2,6 +2,8 @@ package com.groupware.document.persistence;
 
 import com.groupware.document.domain.ApprovalLineStatus;
 import com.groupware.document.domain.ApprovalLineStep;
+import com.groupware.document.domain.ApproverType;
+import com.groupware.organization.DepartmentType;
 import lombok.Getter;
 
 import java.time.LocalDateTime;
@@ -13,10 +15,12 @@ class ApprovalLineInsert {
     private final int submissionRound;
     private final int step;
     private final String stepDepartmentName;
+    private final DepartmentType stepDepartmentType;
     private final String stepDutyName;
     private final ApprovalLineStatus approvalLineStatus;
     private final long originalApproverEmployeeId;
     private final long approverEmployeeId;
+    private final ApproverType approverType;
     private final LocalDateTime arrivedAt;
 
     private LocalDateTime createdAt;
@@ -29,10 +33,12 @@ class ApprovalLineInsert {
         this.submissionRound = documentVersion.getSubmissionRound();
         this.step = approvalLineStep.getStep();
         this.stepDepartmentName = approvalLineStep.getStepDepartmentName();
+        this.stepDepartmentType = approvalLineStep.getStepDepartmentType();
         this.stepDutyName = approvalLineStep.getStepDutyName();
         this.approvalLineStatus = approvalLineStep.getStatus();
         this.originalApproverEmployeeId = approvalLineStep.getOriginalApproverEmployeeId();
         this.approverEmployeeId = approvalLineStep.getApproverEmployeeId();
+        this.approverType = approvalLineStep.getApproverType();
         this.arrivedAt = approvalLineStep.getArrivedAt();
     }
 }
