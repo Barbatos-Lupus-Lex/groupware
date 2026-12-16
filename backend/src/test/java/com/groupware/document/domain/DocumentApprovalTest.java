@@ -44,8 +44,10 @@ public class DocumentApprovalTest {
         ApprovalProcessType processType = document.checkApprovableBy(LEE_OFFICE_HEAD_ID, 1, List.of());
         ApprovalProcess process = new ApprovalProcess(LEE_OFFICE_HEAD_ID, processType, APPROVED_AT, "좋습니다",
                 LEE_SIGNATURE);
-        ApprovalResult result = document.approve(process, SESSION_LOGIN_HISTORY_ID);
+        ApprovalOutcome outcome = document.approve(process, SESSION_LOGIN_HISTORY_ID);
 
+        assertThat(outcome).isInstanceOf(ApprovalResult.class);
+        ApprovalResult result = (ApprovalResult) outcome;
         assertThat(processType).isEqualTo(ApprovalProcessType.SELF);
         assertThat(result.approvedStep().getStep()).isEqualTo(2);
         assertThat(result.approvedStep().getStatus()).isEqualTo(ApprovalLineStatus.APPROVED);
@@ -64,12 +66,12 @@ public class DocumentApprovalTest {
 
         ApprovalProcessType processType = document.checkApprovableBy(PARK_PROXY_ID, 1, List.of(PARK_PROXY_ID));
         ApprovalProcess process = new ApprovalProcess(PARK_PROXY_ID, processType, APPROVED_AT, null, PARK_SIGNATURE);
-        ApprovalResult result = document.approve(process, SESSION_LOGIN_HISTORY_ID);
+        ApprovalOutcome outcome = document.approve(process, SESSION_LOGIN_HISTORY_ID);
 
         assertThat(processType).isEqualTo(ApprovalProcessType.PROXY);
-        assertThat(result.approvedStep().getApproverEmployeeId()).isEqualTo(LEE_OFFICE_HEAD_ID);
-        assertThat(result.approvedStep().getProcess()).isEqualTo(process);
-        assertThat(result.history().businessActorEmployeeId()).isEqualTo(PARK_PROXY_ID);
+        assertThat(outcome.approvedStep().getApproverEmployeeId()).isEqualTo(LEE_OFFICE_HEAD_ID);
+        assertThat(outcome.approvedStep().getProcess()).isEqualTo(process);
+        assertThat(outcome.history().businessActorEmployeeId()).isEqualTo(PARK_PROXY_ID);
     }
 
     @Test
@@ -180,6 +182,78 @@ public class DocumentApprovalTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.DOCUMENT_NOT_IN_PROGRESS);
+    }
+
+    @Test
+    @DisplayName("마지막 칸인 정본부장이 승인하면 도착할 칸 없이 마지막 승인(FinalApproval)이 되고, 이력은 3칸의 마지막 승인(FINAL_APPROVED)이다.")
+    void lastApproverApprovesAsFinalApproval() {
+        Document document = inProgressDocument(1, lastStepIsCurrent());
+
+        ApprovalOutcome outcome = document.approve(jungProcess(APPROVED_AT), SESSION_LOGIN_HISTORY_ID);
+
+        assertThat(outcome).isInstanceOf(FinalApproval.class);
+        assertThat(outcome.approvedStep().getStep()).isEqualTo(3);
+        assertThat(outcome.approvedStep().getStatus()).isEqualTo(ApprovalLineStatus.APPROVED);
+        assertThat(outcome.history()).isEqualTo(new ApprovalHistory(
+                DocumentEventType.FINAL_APPROVED, 3, JUNG_DIVISION_HEAD_ID, SESSION_LOGIN_HISTORY_ID));
+        assertThat(document.getStatus()).isEqualTo(DocumentStatus.IN_PROGRESS);
+    }
+
+    @Test
+    @DisplayName("마지막 승인으로 완료하면 문서는 완료(COMPLETED)가 되고, 문서 번호가 붙으며, 완료 시각은 정본부장의 승인 시각이다.")
+    void completesWithDocumentNumberAtApprovedTime() {
+        Document document = inProgressDocument(1, lastStepIsCurrent());
+        FinalApproval finalApproval = (FinalApproval) document.approve(jungProcess(APPROVED_AT),
+                SESSION_LOGIN_HISTORY_ID);
+        DocumentNumber documentNumber = new DocumentNumber("인사팀", 2026, 42);
+
+        document.complete(finalApproval, documentNumber);
+
+        assertThat(document.getStatus()).isEqualTo(DocumentStatus.COMPLETED);
+        assertThat(document.getDocumentNumber()).isEqualTo(documentNumber);
+        assertThat(document.getCompletedAt()).isEqualTo(APPROVED_AT);
+    }
+
+    @Test
+    @DisplayName("이미 완료한 문서를 다시 완료하거나, 문서 번호의 연도가 승인한 해와 다르면 프로그램 오류로 막는다.")
+    void completeGuardsStateAndYear() {
+        Document completed = inProgressDocument(1, lastStepIsCurrent());
+        FinalApproval finalApproval = (FinalApproval) completed.approve(jungProcess(APPROVED_AT),
+                SESSION_LOGIN_HISTORY_ID);
+        completed.complete(finalApproval, new DocumentNumber("인사팀", 2026, 42));
+
+        Document document = inProgressDocument(1, lastStepIsCurrent());
+        FinalApproval otherFinalApproval = (FinalApproval) document.approve(jungProcess(APPROVED_AT),
+                SESSION_LOGIN_HISTORY_ID);
+
+        assertThatThrownBy(() -> completed.complete(finalApproval, new DocumentNumber("인사팀", 2026, 43)))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> document.complete(otherFinalApproval, new DocumentNumber("인사팀", 2027, 1)))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    @DisplayName("다른 문서의 마지막 승인으로는 완료할 수 없다. 이 문서는 아직 2칸 이실장 차례다.")
+    void completeRejectsFinalApprovalOfOtherStep() {
+        Document lastStepDocument = inProgressDocument(1, lastStepIsCurrent());
+        FinalApproval finalApproval = (FinalApproval) lastStepDocument.approve(jungProcess(APPROVED_AT),
+                SESSION_LOGIN_HISTORY_ID);
+        Document document = inProgressDocument(1, steps(LEE_SEAT));
+
+        assertThatThrownBy(() -> document.complete(finalApproval, new DocumentNumber("인사팀", 2026, 42)))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    private ApprovalProcess jungProcess(LocalDateTime approvedAt) {
+        return new ApprovalProcess(JUNG_DIVISION_HEAD_ID, ApprovalProcessType.SELF, approvedAt, null,
+                new ApproverSignature("정본부장", "경영본부", "전무", "본부장"));
+    }
+
+    private ApprovalLineSteps lastStepIsCurrent() {
+        return new ApprovalLineSteps(List.of(
+                ApprovalLineStep.restore(KIM_SEAT, ApprovalLineStatus.APPROVED, SUBMITTED_AT),
+                ApprovalLineStep.restore(LEE_SEAT, ApprovalLineStatus.APPROVED, SUBMITTED_AT),
+                ApprovalLineStep.restore(JUNG_SEAT, ApprovalLineStatus.CURRENT, FIRST_APPROVED_AT)));
     }
 
     private Document inProgressDocument(int submissionRound, ApprovalLineSteps steps) {

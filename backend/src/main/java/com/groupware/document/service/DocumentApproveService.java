@@ -3,11 +3,13 @@ package com.groupware.document.service;
 import com.groupware.account.AccountQueryService;
 import com.groupware.common.BusinessException;
 import com.groupware.common.ErrorCode;
+import com.groupware.document.domain.ApprovalOutcome;
 import com.groupware.document.domain.ApprovalProcess;
 import com.groupware.document.domain.ApprovalProcessType;
 import com.groupware.document.domain.ApprovalResult;
 import com.groupware.document.domain.ApproverSignature;
 import com.groupware.document.domain.Document;
+import com.groupware.document.domain.FinalApproval;
 import com.groupware.document.persistence.DocumentRepository;
 import com.groupware.organization.EmployeeAffiliation;
 import com.groupware.organization.OrganizationQueryService;
@@ -57,8 +59,12 @@ public class DocumentApproveService {
         ApproverSignature signature = findSignature(employeeId, approvedAt.toLocalDate());
         ApprovalProcess process = new ApprovalProcess(employeeId, processType, approvedAt, command.opinion(),
                 signature);
-        ApprovalResult result = document.approve(process, command.loginHistoryId());
-        documentRepository.saveApproval(document, result);
+        ApprovalOutcome outcome = document.approve(process, command.loginHistoryId());
+        switch (outcome) {
+            case ApprovalResult result -> documentRepository.saveApproval(document, result);
+            case FinalApproval finalApproval ->
+                    throw new IllegalStateException("마지막 결재 칸의 승인은 아직 만들지 않았습니다.");
+        }
         return new DocumentApprovedResponse(document.getDocumentId(), document.getStatus(),
                 document.getSubmissionRound());
     }

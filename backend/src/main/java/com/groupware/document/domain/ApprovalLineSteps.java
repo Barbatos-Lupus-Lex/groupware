@@ -50,13 +50,35 @@ public final class ApprovalLineSteps {
         return ApprovalProcessType.PROXY;
     }
 
-    ApprovalResult approveCurrent(ApprovalProcess process, long sessionLoginHistoryId) {
+    private ApprovalHistory historyOf(DocumentEventType eventType, ApprovalLineStep step, ApprovalProcess process,
+                                      long sessionLoginHistoryId) {
+        return new ApprovalHistory(eventType, step.getStep(), process.actualApproverEmployeeId(),
+                sessionLoginHistoryId);
+    }
+
+    ApprovalOutcome approveCurrent(ApprovalProcess process, long sessionLoginHistoryId) {
         ApprovalLineStep currentStep = currentStep();
-        ApprovalLineStep nextStep = nextOf(currentStep)
-                .orElseThrow(() -> new IllegalStateException("마지막 결재 칸의 승인은 아직 만들지 않았습니다."));
-        ApprovalHistory history = new ApprovalHistory(DocumentEventType.APPROVED, currentStep.getStep(),
-                process.actualApproverEmployeeId(), sessionLoginHistoryId);
-        return new ApprovalResult(currentStep.approve(process), nextStep.arrive(process.processedAt()), history);
+        ApprovalLineStep approvedStep = currentStep.approve(process);
+        Optional<ApprovalLineStep> nextStep = nextOf(currentStep);
+        if (nextStep.isEmpty()) {
+            return new FinalApproval(approvedStep,
+                    historyOf(DocumentEventType.FINAL_APPROVED, currentStep, process, sessionLoginHistoryId));
+        }
+        return new ApprovalResult(approvedStep, nextStep.get().arrive(process.processedAt()),
+                historyOf(DocumentEventType.APPROVED, currentStep, process, sessionLoginHistoryId));
+    }
+
+    boolean isCompletedBy(FinalApproval finalApproval) {
+        Optional<ApprovalLineStep> currentStep = current();
+        if (currentStep.isEmpty()) {
+            return false;
+        }
+        ApprovalLineStep lastStep = currentStep.get();
+        return lastStep.getStep() == finalApproval.approvedStep().getStep()
+                && nextOf(lastStep).isEmpty()
+                && steps.stream()
+                .filter(step -> step != lastStep)
+                .allMatch(step -> step.getStatus() == ApprovalLineStatus.APPROVED);
     }
 
     Optional<ApprovalLineStep> current() {

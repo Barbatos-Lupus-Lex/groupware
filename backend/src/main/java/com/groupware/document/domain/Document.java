@@ -27,6 +27,8 @@ public class Document {
     private Long draftDepartmentId;
     private Long managingDepartmentId;
     private LocalDateTime lastSubmittedAt;
+    private DocumentNumber documentNumber;
+    private LocalDateTime completedAt;
 
     //editDraft로만 변경한다.
     private String title;
@@ -199,9 +201,24 @@ public class Document {
         return currentRoundSteps.processTypeFor(employeeId, proxyEmployeeIds, drafterEmployeeId);
     }
 
-    public ApprovalResult approve(ApprovalProcess process, long sessionLoginHistoryId) {
+    public ApprovalOutcome approve(ApprovalProcess process, long sessionLoginHistoryId) {
         checkInProgress();
         return currentRoundSteps.approveCurrent(process, sessionLoginHistoryId);
+    }
+
+    public void complete(FinalApproval finalApproval, DocumentNumber documentNumber) {
+        Objects.requireNonNull(finalApproval, "finalApproval");
+        Objects.requireNonNull(documentNumber, "documentNumber");
+        if (status != DocumentStatus.IN_PROGRESS || !currentRoundSteps.isCompletedBy(finalApproval)) {
+            throw new IllegalStateException("마지막 결재 칸을 승인한 결재 중 문서만 완료할 수 있습니다.");
+        }
+        LocalDateTime approvedAt = finalApproval.approvedStep().getProcess().processedAt();
+        if (documentNumber.year() != approvedAt.getYear()) {
+            throw new IllegalStateException("문서 번호의 연도는 완료한 해와 같아야 합니다.");
+        }
+        this.status = DocumentStatus.COMPLETED;
+        this.documentNumber = documentNumber;
+        this.completedAt = approvedAt;
     }
 
     private boolean isRelatedTo(long employeeId, List<Long> proxyEmployeeIds) {

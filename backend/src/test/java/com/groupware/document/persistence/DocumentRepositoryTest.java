@@ -332,7 +332,7 @@ public class DocumentRepositoryTest {
         ApprovalProcessType processType = document.checkApprovableBy(drafterEmployeeId, 1, List.of());
         ApprovalProcess process = new ApprovalProcess(drafterEmployeeId, processType, approvedAt, "확인했습니다",
                 new ApproverSignature("박사원", DEPARTMENT_NAME, "사원", null));
-        return document.approve(process, SESSION_LOGIN_HISTORY_ID);
+        return (ApprovalResult) document.approve(process, SESSION_LOGIN_HISTORY_ID);
     }
 
     private LocalDateTime lineTime(String column, long documentId, int step) {
