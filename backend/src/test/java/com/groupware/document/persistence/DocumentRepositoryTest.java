@@ -213,9 +213,11 @@ public class DocumentRepositoryTest {
         SavedApprovalLine line = lines.getFirst();
         assertThat(line.step()).isEqualTo(1);
         assertThat(line.stepDepartmentName()).isEqualTo(DEPARTMENT_NAME);
+        assertThat(line.stepDepartmentType()).isEqualTo("TEAM");
         assertThat(line.approvalLineStatus()).isEqualTo("CURRENT");
         assertThat(line.originalApproverEmployeeId()).isEqualTo(document.getDrafterEmployeeId());
         assertThat(line.approverEmployeeId()).isEqualTo(document.getDrafterEmployeeId());
+        assertThat(line.approverType()).isEqualTo("DRAFTER");
         assertThat(line.arrivedAt()).isEqualTo(document.getLastSubmittedAt());
         assertThat(line.createdBy()).isEqualTo(accountId);
         assertThat(line.updatedBy()).isEqualTo(accountId);

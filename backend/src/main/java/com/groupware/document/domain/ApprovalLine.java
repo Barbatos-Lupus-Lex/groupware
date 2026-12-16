@@ -14,11 +14,6 @@ public final class ApprovalLine {
 
     //윗 직급의 결재
     void addSeat(ApprovalLineDepartment department, ApprovalCandidate holder) {
-        if (isLastApprover(holder)) {
-            ApprovalStep last = steps.removeLast();
-            steps.add(department.stepHeldBy(last.step(), holder));
-            return;
-        }
         //앞 결재자와 다른 사람이라면, 다음 차례에 새 결재 칸을 하나 붙인다.
         steps.add(department.stepHeldBy(steps.size() + 1, holder));
     }
@@ -42,11 +37,6 @@ public final class ApprovalLine {
                 .skip(1)
                 .map(step -> ApprovalLineStep.waiting(step));
         return Stream.concat(Stream.of(currentStep), waitingSteps).toList();
-    }
-
-
-    private boolean isLastApprover(ApprovalCandidate holder) {
-        return !steps.isEmpty() && steps.getLast().hasApprover(holder.employeeId());
     }
 
 }

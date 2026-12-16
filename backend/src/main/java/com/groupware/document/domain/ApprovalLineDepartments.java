@@ -64,10 +64,16 @@ public final class ApprovalLineDepartments {
     }
 
     private Optional<ApprovalCandidate> seatHolderFrom(int index, ApprovalLineDrafter drafter) {
+        return departments.get(index).seatHolderFor(drafter)
+                .or(() -> parentSeatHolderFrom(index + 1, drafter));
+    }
+
+    private Optional<ApprovalCandidate> parentSeatHolderFrom(int index, ApprovalLineDrafter drafter) {
         return departments.subList(index, departments.size()).stream()
                 .map(department -> department.seatHolderFor(drafter))
                 .flatMap(holder -> holder.stream())
-                .findFirst();
+                .findFirst()
+                .map(holder -> holder.asParentHead());
     }
 
 }

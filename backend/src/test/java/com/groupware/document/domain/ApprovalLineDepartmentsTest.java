@@ -48,8 +48,8 @@ public class ApprovalLineDepartmentsTest {
         List<ApprovalStep> steps = createApprovalLine(STAFF, List.of(head(TEAM_HEAD)), List.of(), DepartmentType.OFFICE);
 
         assertThat(steps).containsExactly(
-                new ApprovalStep(1, "인사팀", "팀장", TEAM_HEAD, TEAM_HEAD),
-                new ApprovalStep(2, "경영지원실", "실장", OFFICE_HEAD, OFFICE_HEAD)
+                new ApprovalStep(1, "인사팀", DepartmentType.TEAM, "팀장", TEAM_HEAD, TEAM_HEAD, ApproverType.HEAD),
+                new ApprovalStep(2, "경영지원실", DepartmentType.OFFICE, "실장", OFFICE_HEAD, OFFICE_HEAD, ApproverType.HEAD)
         );
     }
 
@@ -60,7 +60,7 @@ public class ApprovalLineDepartmentsTest {
                 STAFF, List.of(headOnLeave(TEAM_HEAD)), List.of(acting(1, ACTING)), DepartmentType.TEAM);
 
         assertThat(steps).containsExactly(
-                new ApprovalStep(1, "인사팀", "팀장", TEAM_HEAD, ACTING));
+                new ApprovalStep(1, "인사팀", DepartmentType.TEAM, "팀장", TEAM_HEAD, ACTING, ApproverType.ACTING));
     }
 
     @Test
@@ -70,7 +70,7 @@ public class ApprovalLineDepartmentsTest {
                 STAFF, List.of(headOnLeave(TEAM_HEAD), deputy(DEPUTY)), List.of(), DepartmentType.TEAM);
 
         assertThat(steps).containsExactly(
-                new ApprovalStep(1, "인사팀", "팀장", TEAM_HEAD, DEPUTY));
+                new ApprovalStep(1, "인사팀", DepartmentType.TEAM, "팀장", TEAM_HEAD, DEPUTY, ApproverType.DEPUTY_HEAD));
     }
 
     @Test
@@ -82,7 +82,7 @@ public class ApprovalLineDepartmentsTest {
                 deputyDrafter, List.of(headOnLeave(TEAM_HEAD), deputy(DRAFTER)), List.of(), DepartmentType.TEAM);
 
         assertThat(steps).containsExactly(
-                new ApprovalStep(1, "인사팀", "팀장", TEAM_HEAD, OFFICE_HEAD));
+                new ApprovalStep(1, "인사팀", DepartmentType.TEAM, "팀장", TEAM_HEAD, OFFICE_HEAD, ApproverType.PARENT_HEAD));
     }
 
     @Test
@@ -91,16 +91,41 @@ public class ApprovalLineDepartmentsTest {
         List<ApprovalStep> steps = createApprovalLine(STAFF, List.of(), List.of(), DepartmentType.TEAM);
 
         assertThat(steps).containsExactly(
-                new ApprovalStep(1, "인사팀", "팀장", OFFICE_HEAD, OFFICE_HEAD));
+                new ApprovalStep(1, "인사팀", DepartmentType.TEAM, "팀장", OFFICE_HEAD, OFFICE_HEAD, ApproverType.PARENT_HEAD));
     }
 
     @Test
-    @DisplayName("실장 전결에서 팀장 자리를 실장이 맡으면 같은 결재자가 이어지므로 실장 칸 하나로 합친다.")
-    void consecutiveSameApproverIsMerged() {
+    @DisplayName("실장 전결에서 빈 팀장 자리를 실장이 맡으면, 같은 사람이어도 팀장 칸과 실장 칸을 따로 둔다.")
+    void sameApproverKeepsEachSeat() {
         List<ApprovalStep> steps = createApprovalLine(STAFF, List.of(), List.of(), DepartmentType.OFFICE);
 
         assertThat(steps).containsExactly(
-                new ApprovalStep(1, "경영지원실", "실장", OFFICE_HEAD, OFFICE_HEAD));
+                new ApprovalStep(1, "인사팀", DepartmentType.TEAM, "팀장", OFFICE_HEAD, OFFICE_HEAD, ApproverType.PARENT_HEAD),
+                new ApprovalStep(2, "경영지원실", DepartmentType.OFFICE, "실장", OFFICE_HEAD, OFFICE_HEAD, ApproverType.HEAD)
+        );
+    }
+
+    @Test
+    @DisplayName("실장 전결에서 팀장이 휴직이고 대신할 사람이 없으면, 실장이 팀장 칸도 맡고 그 칸의 원결재자는 팀장으로 남는다.")
+    void upperHeadHoldsSeatOfHeadOnLeave() {
+        List<ApprovalStep> steps = createApprovalLine(
+                STAFF, List.of(headOnLeave(TEAM_HEAD)), List.of(), DepartmentType.OFFICE);
+
+        assertThat(steps).containsExactly(
+                new ApprovalStep(1, "인사팀", DepartmentType.TEAM, "팀장", TEAM_HEAD, OFFICE_HEAD, ApproverType.PARENT_HEAD),
+                new ApprovalStep(2, "경영지원실", DepartmentType.OFFICE, "실장", OFFICE_HEAD, OFFICE_HEAD, ApproverType.HEAD)
+        );
+    }
+
+    @Test
+    @DisplayName("팀장이 팀장 전결로 기안하면 한 단계 위 실장 칸 하나로 끝나고, 그 칸은 부서 유형 OFFICE와 결재자 유형 HEAD로 담긴다.")
+    void teamHeadDraftEndsOneLevelUp() {
+        ApprovalLineDrafter teamHead = new ApprovalLineDrafter(TEAM_HEAD, DutyType.HEAD);
+
+        List<ApprovalStep> steps = createApprovalLine(teamHead, List.of(head(TEAM_HEAD)), List.of(), DepartmentType.TEAM);
+
+        assertThat(steps).containsExactly(
+                new ApprovalStep(1, "경영지원실", DepartmentType.OFFICE, "실장", OFFICE_HEAD, OFFICE_HEAD, ApproverType.HEAD));
     }
 
     @Test
@@ -115,7 +140,17 @@ public class ApprovalLineDepartmentsTest {
                 .createApprovalLine(ceo, DepartmentType.COMPANY).steps();
 
         assertThat(steps).containsExactly(
-                new ApprovalStep(1, "회사", "대표이사", CEO, CEO));
+                new ApprovalStep(1, "회사", DepartmentType.COMPANY, "대표이사", CEO, CEO, ApproverType.DRAFTER));
+    }
+
+    @Test
+    @DisplayName("결재할 사람이 아무도 없으면 기안자 부서에 본인 결재 한 칸을 두고, 결재자 유형은 DRAFTER다.")
+    void selfApprovalWhenNobodyCanApprove() {
+        List<ApprovalStep> steps = new ApprovalLineDepartments(chain(), List.of(), List.of())
+                .createApprovalLine(STAFF, DepartmentType.TEAM).steps();
+
+        assertThat(steps).containsExactly(
+                new ApprovalStep(1, "인사팀", DepartmentType.TEAM, null, DRAFTER, DRAFTER, ApproverType.DRAFTER));
     }
 
     @Test
@@ -135,8 +170,8 @@ public class ApprovalLineDepartmentsTest {
                 .createApprovalLine(STAFF, DepartmentType.OFFICE).steps();
 
         assertThat(steps).containsExactly(
-                new ApprovalStep(1, "인사팀", "팀장", TEAM_HEAD, TEAM_HEAD),
-                new ApprovalStep(2, "경영지원실", "실장", OFFICE_HEAD, OFFICE_HEAD)
+                new ApprovalStep(1, "인사팀", DepartmentType.TEAM, "팀장", TEAM_HEAD, TEAM_HEAD, ApproverType.HEAD),
+                new ApprovalStep(2, "경영지원실", DepartmentType.OFFICE, "실장", OFFICE_HEAD, OFFICE_HEAD, ApproverType.HEAD)
         );
     }
 
@@ -147,7 +182,7 @@ public class ApprovalLineDepartmentsTest {
                 STAFF, List.of(headOnLeave(TEAM_HEAD)), List.of(acting(2, SECOND_ACTING), acting(1, ACTING)), DepartmentType.TEAM);
 
         assertThat(steps).containsExactly(
-                new ApprovalStep(1, "인사팀", "팀장", TEAM_HEAD, ACTING));
+                new ApprovalStep(1, "인사팀", DepartmentType.TEAM, "팀장", TEAM_HEAD, ACTING, ApproverType.ACTING));
     }
 
     @Test
@@ -156,7 +191,7 @@ public class ApprovalLineDepartmentsTest {
         List<ApprovalStep> steps = createApprovalLine(STAFF, List.of(deputy(DEPUTY)), List.of(), DepartmentType.TEAM);
 
         assertThat(steps).containsExactly(
-                new ApprovalStep(1, "인사팀", "팀장", DEPUTY, DEPUTY));
+                new ApprovalStep(1, "인사팀", DepartmentType.TEAM, "팀장", DEPUTY, DEPUTY, ApproverType.DEPUTY_HEAD));
     }
 
     @Test
@@ -167,8 +202,8 @@ public class ApprovalLineDepartmentsTest {
         List<ApprovalStep> steps = createApprovalLine(documentHandler, List.of(head(TEAM_HEAD)), List.of(), DepartmentType.OFFICE);
 
         assertThat(steps).containsExactly(
-                new ApprovalStep(1, "인사팀", "팀장", TEAM_HEAD, TEAM_HEAD),
-                new ApprovalStep(2, "경영지원실", "실장", OFFICE_HEAD, OFFICE_HEAD)
+                new ApprovalStep(1, "인사팀", DepartmentType.TEAM, "팀장", TEAM_HEAD, TEAM_HEAD, ApproverType.HEAD),
+                new ApprovalStep(2, "경영지원실", DepartmentType.OFFICE, "실장", OFFICE_HEAD, OFFICE_HEAD, ApproverType.HEAD)
         );
     }
 
@@ -220,11 +255,13 @@ public class ApprovalLineDepartmentsTest {
                 .extracting(
                         lineStep -> lineStep.getStep(),
                         lineStep -> lineStep.getStepDepartmentName(),
+                        lineStep -> lineStep.getStepDepartmentType(),
                         lineStep -> lineStep.getStepDutyName(),
                         lineStep -> lineStep.getOriginalApproverEmployeeId(),
-                        lineStep -> lineStep.getApproverEmployeeId()
+                        lineStep -> lineStep.getApproverEmployeeId(),
+                        lineStep -> lineStep.getApproverType()
                 )
-                .containsExactly(tuple(1, "인사팀", "팀장", TEAM_HEAD, ACTING));
+                .containsExactly(tuple(1, "인사팀", DepartmentType.TEAM, "팀장", TEAM_HEAD, ACTING, ApproverType.ACTING));
     }
 
     private static ApprovalLine approvalLine(ApprovalLineDrafter drafter,

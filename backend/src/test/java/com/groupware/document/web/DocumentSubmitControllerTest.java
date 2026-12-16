@@ -127,11 +127,11 @@ public class DocumentSubmitControllerTest {
         LocalDateTime lastSubmittedAt = jdbcTemplate.queryForObject(
                 "SELECT last_submitted_at FROM document WHERE document_id = ?", LocalDateTime.class, documentId);
         assertThat(lines)
-                .extracting(line -> line.step(), line -> line.stepDutyName(), line -> line.approvalLineStatus(),
-                        line -> line.approverEmployeeId())
+                .extracting(line -> line.step(), line -> line.stepDepartmentType(), line -> line.stepDutyName(),
+                        line -> line.approvalLineStatus(), line -> line.approverEmployeeId(), line -> line.approverType())
                 .containsExactly(
-                        tuple(1, "팀장", "CURRENT", teamHeadId),
-                        tuple(2, "실장", "WAITING", officeHeadId));
+                        tuple(1, "TEAM", "팀장", "CURRENT", teamHeadId, "HEAD"),
+                        tuple(2, "OFFICE", "실장", "WAITING", officeHeadId, "HEAD"));
         assertThat(lines.getFirst().arrivedAt()).isEqualTo(lastSubmittedAt);
         assertThat(lines.getLast().arrivedAt()).isNull();
     }
