@@ -11,9 +11,9 @@ import com.groupware.document.domain.Document;
 import com.groupware.document.persistence.DocumentRepository;
 import com.groupware.organization.EmployeeAffiliation;
 import com.groupware.organization.OrganizationQueryService;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -21,18 +21,33 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
-@RequiredArgsConstructor
 public class DocumentApproveService {
 
     private final AccountQueryService accountQueryService;
     private final OrganizationQueryService organizationQueryService;
     private final DocumentRepository documentRepository;
     private final Clock clock;
+    private final TransactionTemplate transactionTemplate;
 
-    @Transactional
+    public DocumentApproveService(AccountQueryService accountQueryService,
+                                  OrganizationQueryService organizationQueryService,
+                                  DocumentRepository documentRepository,
+                                  Clock clock,
+                                  PlatformTransactionManager transactionManager) {
+        this.accountQueryService = accountQueryService;
+        this.organizationQueryService = organizationQueryService;
+        this.documentRepository = documentRepository;
+        this.clock = clock;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
+    }
+
     public DocumentApprovedResponse approve(ApproveDocumentCommand command) {
         LocalDateTime approvedAt = LocalDateTime.now(clock);
 
+        return transactionTemplate.execute(status -> approveInTransaction(command, approvedAt));
+    }
+
+    private DocumentApprovedResponse approveInTransaction(ApproveDocumentCommand command, LocalDateTime approvedAt) {
         Document document = getDocument(command.documentId());
         long employeeId = findApproverEmployeeId(command.accountId());
         List<Long> proxyEmployeeIds = findProxyEmployeeIds(document, approvedAt);
