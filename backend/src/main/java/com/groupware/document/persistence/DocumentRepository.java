@@ -110,4 +110,32 @@ public class DocumentRepository {
         }
         documentHistoryMapper.insert(new DocumentHistoryInsert(documentId, submissionRound, result.history(), null));
     }
+
+    public void saveApprovedStep(Document document, ApprovalLineStep approvedStep) {
+        int approvedRows = approvalLineMapper.updateApproved(
+                new ApprovalLineApprovedUpdate(document.getDocumentId(), document.getSubmissionRound(), approvedStep));
+        if (approvedRows != 1) {
+            throw new BusinessException(ErrorCode.NOT_APPROVAL_TURN);
+        }
+    }
+
+    public void saveCompletion(Document document, FinalApproval finalApproval) {
+        if (document.getStatus() != DocumentStatus.COMPLETED) {
+            throw new IllegalStateException("완료한 문서만 완료로 저장할 수 있습니다.");
+        }
+        long documentId = document.getDocumentId();
+        int submissionRound = document.getSubmissionRound();
+        updateCompletedDocument(document);
+        String contentHash = documentVersionMapper.findContentHash(documentId, submissionRound)
+                .orElseThrow(() -> new IllegalStateException("이번 회차 확정본의 지문을 찾을 수 없습니다."));
+        documentHistoryMapper.insert(
+                new DocumentHistoryInsert(documentId, submissionRound, finalApproval.history(), contentHash));
+    }
+
+    private void updateCompletedDocument(Document document) {
+        int updatedRows = documentMapper.updateCompletion(new DocumentCompletedUpdate(document));
+        if (updatedRows != 1) {
+            throw new BusinessException(ErrorCode.DOCUMENT_VERSION_CONFLICT);
+        }
+    }
 }

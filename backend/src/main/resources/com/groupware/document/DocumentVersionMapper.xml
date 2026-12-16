@@ -37,4 +37,11 @@
         #{createdBy}
         )
     </insert>
+
+    <select id="findContentHash" resultType="string">
+        SELECT dv.content_hash
+        FROM   document_version AS dv
+        WHERE  dv.document_id = #{documentId}
+        AND    dv.submission_round = #{submissionRound}
+    </select>
 </mapper>

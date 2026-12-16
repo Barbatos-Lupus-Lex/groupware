@@ -47,6 +47,7 @@ public class DocumentRepositoryTest {
     private static final String VERSION_CONTENT = "{\"body\":\"그는 \\\"좋다\\\"고 했다\\n둘째 줄\"}";
     private static final String DEPARTMENT_NAME = "인사팀";
     private static final long SESSION_LOGIN_HISTORY_ID = 1L;
+    private static final String NUMBER_DEPARTMENT_NAME = "완료저장시험부서";
 
     @Autowired
     private DocumentRepository documentRepository;
@@ -311,6 +312,92 @@ public class DocumentRepositoryTest {
                 .isEqualTo(ErrorCode.NOT_APPROVAL_TURN);
     }
 
+    @Test
+    @WithRegularAccount
+    @DisplayName("마지막 칸의 승인을 저장하면 그 칸이 처리 정보와 서명이 채워진 APPROVED가 되고, 완료 이력은 아직 남지 않는다.")
+    void savesApprovedLastStep() {
+        Document document = documentRepository.findForApproval(singleStepDocument().getDocumentId()).orElseThrow();
+        LocalDateTime approvedAt = LocalDateTime.now(clock);
+        FinalApproval finalApproval = approveLastStep(document, approvedAt);
+
+        documentRepository.saveApprovedStep(document, finalApproval.approvedStep());
+
+        Map<String, Object> approved = jdbcTemplate.queryForMap("""
+                SELECT approval_line_status, actual_approver_employee_id, approval_process_type, signer_name
+                FROM   approval_line
+                WHERE  document_id = ? AND submission_round = 1 AND step = 1
+                """, document.getDocumentId());
+        assertThat(approved.get("approval_line_status")).isEqualTo("APPROVED");
+        assertThat(approved.get("actual_approver_employee_id")).isEqualTo(document.getDrafterEmployeeId());
+        assertThat(approved.get("approval_process_type")).isEqualTo("SELF");
+        assertThat(approved.get("signer_name")).isEqualTo("박사원");
+        assertThat(lineTime("processed_at", document.getDocumentId(), 1)).isEqualTo(approvedAt);
+        assertThat(finalApprovedHistoryCount(document.getDocumentId())).isZero();
+    }
+
+    @Test
+    @WithRegularAccount
+    @DisplayName("완료를 저장하면 문서가 COMPLETED가 되고, 문서 번호와 완료 시각이 채워지며, version이 1 오른다.")
+    void savesCompletedDocument() {
+        Document document = documentRepository.findForApproval(singleStepDocument().getDocumentId()).orElseThrow();
+        LocalDateTime approvedAt = LocalDateTime.now(clock);
+        FinalApproval finalApproval = completeWithApprovedStep(document, approvedAt);
+
+        documentRepository.saveCompletion(document, finalApproval);
+
+        Map<String, Object> saved = jdbcTemplate.queryForMap("""
+                SELECT document_status, document_no, version
+                FROM   document
+                WHERE  document_id = ?
+                """, document.getDocumentId());
+        assertThat(saved.get("document_status")).isEqualTo("COMPLETED");
+        assertThat(saved.get("document_no")).isEqualTo(NUMBER_DEPARTMENT_NAME + "-" + approvedAt.getYear() + "-0001");
+        assertThat(saved.get("version")).isEqualTo(document.getVersion() + 1);
+        assertThat(jdbcTemplate.queryForObject("SELECT completed_at FROM document WHERE document_id = ?",
+                LocalDateTime.class, document.getDocumentId())).isEqualTo(approvedAt);
+    }
+
+    @Test
+    @WithRegularAccount
+    @DisplayName("완료를 저장하면 마지막 칸 차례와 이번 회차 확정본의 지문을 가진 FINAL_APPROVED 이력이 남는다.")
+    void savesFinalApprovedHistoryWithVersionHash() {
+        Document document = documentRepository.findForApproval(singleStepDocument().getDocumentId()).orElseThrow();
+        FinalApproval finalApproval = completeWithApprovedStep(document, LocalDateTime.now(clock));
+
+        documentRepository.saveCompletion(document, finalApproval);
+
+        SavedDocumentVersion version = SavedDocumentVersion.findByDocumentAndRound(jdbcTemplate, document.getDocumentId(), 1);
+        Map<String, Object> history = jdbcTemplate.queryForMap("""
+                SELECT step, business_actor_employee_id, session_login_history_id, content_hash
+                FROM   document_history
+                WHERE  document_id = ? AND submission_round = 1 AND document_event_type = 'FINAL_APPROVED'
+                """, document.getDocumentId());
+        assertThat(history.get("step")).isEqualTo(1);
+        assertThat(history.get("business_actor_employee_id")).isEqualTo(document.getDrafterEmployeeId());
+        assertThat(history.get("session_login_history_id")).isEqualTo(SESSION_LOGIN_HISTORY_ID);
+        assertThat(history.get("content_hash")).isEqualTo(version.contentHash());
+    }
+
+    @Test
+    @WithRegularAccount
+    @DisplayName("완료하지 않은 문서를 완료로 저장하려 하면 IllegalStateException이 나고, 문서 상태와 이력은 그대로다.")
+    void rejectsCompletionOfIncompleteDocument() {
+        Document document = documentRepository.findForApproval(singleStepDocument().getDocumentId()).orElseThrow();
+        FinalApproval finalApproval = approveLastStep(document, LocalDateTime.now(clock));
+
+        assertThatThrownBy(() -> documentRepository.saveCompletion(document, finalApproval))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(SavedDocument.findById(jdbcTemplate, document.getDocumentId()).documentStatus())
+                .isEqualTo("IN_PROGRESS");
+        assertThat(finalApprovedHistoryCount(document.getDocumentId())).isZero();
+    }
+
+    private Document singleStepDocument() {
+        Document document = submittedDocument();
+        documentRepository.saveSubmission(document);
+        return document;
+    }
+
     private Document documentWithTwoSteps() {
         Document document = submittedDocument();
         documentRepository.saveSubmission(document);
@@ -328,11 +415,32 @@ public class DocumentRepositoryTest {
     }
 
     private ApprovalResult approve(Document document, LocalDateTime approvedAt) {
+        return (ApprovalResult) document.approve(approvalProcess(document, approvedAt), SESSION_LOGIN_HISTORY_ID);
+    }
+
+    private FinalApproval approveLastStep(Document document, LocalDateTime approvedAt) {
+        return (FinalApproval) document.approve(approvalProcess(document, approvedAt), SESSION_LOGIN_HISTORY_ID);
+    }
+
+    private FinalApproval completeWithApprovedStep(Document document, LocalDateTime approvedAt) {
+        FinalApproval finalApproval = approveLastStep(document, approvedAt);
+        document.complete(finalApproval, new DocumentNumber(NUMBER_DEPARTMENT_NAME, approvedAt.getYear(), 1));
+        documentRepository.saveApprovedStep(document, finalApproval.approvedStep());
+        return finalApproval;
+    }
+
+    private ApprovalProcess approvalProcess(Document document, LocalDateTime approvedAt) {
         long drafterEmployeeId = document.getDrafterEmployeeId();
         ApprovalProcessType processType = document.checkApprovableBy(drafterEmployeeId, 1, List.of());
-        ApprovalProcess process = new ApprovalProcess(drafterEmployeeId, processType, approvedAt, "확인했습니다",
+        return new ApprovalProcess(drafterEmployeeId, processType, approvedAt, "확인했습니다",
                 new ApproverSignature("박사원", DEPARTMENT_NAME, "사원", null));
-        return (ApprovalResult) document.approve(process, SESSION_LOGIN_HISTORY_ID);
+    }
+
+    private int finalApprovedHistoryCount(long documentId) {
+        return Objects.requireNonNull(jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM document_history
+                WHERE  document_id = ? AND document_event_type = 'FINAL_APPROVED'
+                """, Integer.class, documentId));
     }
 
     private LocalDateTime lineTime(String column, long documentId, int step) {
