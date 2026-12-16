@@ -23,7 +23,9 @@ public enum ErrorCode {
     DOCUMENT_NOT_IN_PROGRESS(HttpStatus.CONFLICT, "결재 중인 문서가 아닙니다."),
     DOCUMENT_RESUBMITTED(HttpStatus.CONFLICT, "문서가 다시 상신되었습니다. 새 내용을 불러온 뒤 결재해 주세요."),
     NOT_APPROVAL_TURN(HttpStatus.CONFLICT, "지금 결재할 차례가 아닙니다."),
-    PROXY_ASSIGNMENT_OVERLAPPED(HttpStatus.CONFLICT, "대결 배정이 겹쳐 처리할 수 없습니다. 관리자에게 문의해 주세요.");
+    PROXY_ASSIGNMENT_OVERLAPPED(HttpStatus.CONFLICT, "대결 배정이 겹쳐 처리할 수 없습니다. 관리자에게 문의해 주세요."),
+    APPROVER_NOT_EMPLOYEE(HttpStatus.FORBIDDEN, "사원 계정만 결재할 수 있습니다."),
+    APPROVER_NOT_AFFILIATED(HttpStatus.CONFLICT, "소속 정보를 찾을 수 없어 결재할 수 없습니다. 관리자에게 문의해 주세요.");
 
     private final HttpStatus status;
     private final String message;

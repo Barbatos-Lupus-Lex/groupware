@@ -164,7 +164,7 @@ public class OrganizationFixture {
                 assignedAt, accountId, updatedAt, accountId);
     }
 
-    void proxy(long originalApproverEmployeeId, long proxyEmployeeId, LocalDateTime startAt, LocalDateTime endAt,
+    public void proxy(long originalApproverEmployeeId, long proxyEmployeeId, LocalDateTime startAt, LocalDateTime endAt,
                LocalDateTime canceledAt) {
         Long canceledBy = canceledAt == null ? null : accountId;
         insert(jdbcTemplate, """
