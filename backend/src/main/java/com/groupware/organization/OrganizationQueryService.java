@@ -36,6 +36,10 @@ public class OrganizationQueryService {
         return organizationQueryMapper.findActingEmployees(departmentIds, baseTime, baseDate);
     }
 
+    public List<Long> findProxyEmployeeIds(long originalApproverEmployeeId, LocalDateTime baseTime) {
+        return organizationQueryMapper.findProxyEmployeeIds(originalApproverEmployeeId, baseTime);
+    }
+
 
 
 }

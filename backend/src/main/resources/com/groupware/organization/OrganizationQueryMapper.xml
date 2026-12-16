@@ -112,4 +112,14 @@
          ORDER BY aa.department_id, aa.priority
     </select>
 
+    <select id="findProxyEmployeeIds" resultType="long">
+        SELECT pa.proxy_employee_id
+        FROM proxy_assignment AS pa
+        WHERE pa.original_approver_employee_id = #{originalApproverEmployeeId}
+        AND pa.start_at &lt;= #{baseTime}
+        AND pa.end_at > #{baseTime}
+        AND (pa.canceled_at IS NULL OR pa.canceled_at > #{baseTime})
+        ORDER BY pa.proxy_assignment_id
+    </select>
+
 </mapper>

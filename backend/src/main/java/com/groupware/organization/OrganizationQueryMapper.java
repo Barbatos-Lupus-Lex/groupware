@@ -31,4 +31,10 @@ interface OrganizationQueryMapper {
             @Param("baseTime") LocalDateTime baseTime,
             @Param("baseDate") LocalDate baseDate
     );
+
+
+    List<Long> findProxyEmployeeIds(
+            @Param("originalApproverEmployeeId") long originalApproverEmployeeId,
+            @Param("baseTime") LocalDateTime baseTime
+    );
 }

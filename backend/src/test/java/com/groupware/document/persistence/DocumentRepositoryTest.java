@@ -5,12 +5,7 @@ import com.groupware.common.BusinessException;
 import com.groupware.common.CurrentAccountProvider;
 import com.groupware.common.ErrorCode;
 import com.groupware.document.SavedApprovalLine;
-import com.groupware.document.domain.ApprovalLine;
-import com.groupware.document.domain.ApprovalLineDepartments;
-import com.groupware.document.domain.ApprovalLineDrafter;
-import com.groupware.document.domain.ContentHash;
-import com.groupware.document.domain.Document;
-import com.groupware.document.domain.DocumentStatus;
+import com.groupware.document.domain.*;
 import com.groupware.form.ApprovalRule;
 import com.groupware.form.CurrentFormVersion;
 import com.groupware.form.FormQueryService;
@@ -18,6 +13,7 @@ import com.groupware.form.RuleConditionType;
 import com.groupware.organization.ChainDepartment;
 import com.groupware.organization.DepartmentType;
 import com.groupware.organization.EmployeeAffiliation;
+import com.groupware.organization.OrganizationFixture;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,10 +27,12 @@ import org.springframework.transaction.annotation.Transactional;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -234,6 +232,113 @@ public class DocumentRepositoryTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.DOCUMENT_VERSION_CONFLICT);
+    }
+
+    @Test
+    @WithRegularAccount
+    @DisplayName("승인용으로 잠가 읽으면 기안 부서와 관리 부서를 제자리에 읽고, 이번 회차의 지금 칸 결재자를 안다.")
+    void findsDocumentForApproval() {
+        Document submitted = documentWithTwoSteps();
+        OrganizationFixture fixture = OrganizationFixture.prepare(jdbcTemplate,
+                currentAccountProvider.currentAccountId(), clock, LocalDate.of(2030, 1, 1), LocalDate.of(2030, 1, 15));
+        long managingDepartmentId = fixture.department("관리부서", DepartmentType.TEAM, fixture.companyId()).id();
+        jdbcTemplate.update("UPDATE document SET managing_department_id = ? WHERE document_id = ?",
+                managingDepartmentId, submitted.getDocumentId());
+
+        Document found = documentRepository.findForApproval(submitted.getDocumentId()).orElseThrow();
+
+        assertThat(found.getDraftDepartmentId()).isEqualTo(submitted.getDraftDepartmentId());
+        assertThat(found.getManagingDepartmentId()).isEqualTo(managingDepartmentId);
+        assertThat(found.getSubmissionRound()).isEqualTo(1);
+        assertThat(found.currentApproverEmployeeId()).isEqualTo(Optional.of(submitted.getDrafterEmployeeId()));
+    }
+
+    @Test
+    @WithRegularAccount
+    @DisplayName("승인을 저장하면 지금 칸은 처리 정보와 서명이 채워진 APPROVED, 다음 칸은 도착 시각이 채워진 CURRENT가 되고, 칸 차례가 있고 지문이 없는 승인 이력이 남는다.")
+    void savesApproval() {
+        Document document = documentRepository.findForApproval(documentWithTwoSteps().getDocumentId()).orElseThrow();
+        long drafterEmployeeId = document.getDrafterEmployeeId();
+        LocalDateTime approvedAt = LocalDateTime.now(clock);
+        ApprovalResult result = approve(document, approvedAt);
+
+        documentRepository.saveApproval(document, result);
+
+        Map<String, Object> approved = jdbcTemplate.queryForMap("""
+                SELECT approval_line_status, actual_approver_employee_id, approval_process_type, opinion,
+                       signer_name, signer_department_name, signer_grade_name, signer_duty_name
+                FROM   approval_line
+                WHERE  document_id = ? AND submission_round = 1 AND step = 1
+                """, document.getDocumentId());
+        assertThat(approved.get("approval_line_status")).isEqualTo("APPROVED");
+        assertThat(approved.get("actual_approver_employee_id")).isEqualTo(drafterEmployeeId);
+        assertThat(approved.get("approval_process_type")).isEqualTo("SELF");
+        assertThat(approved.get("opinion")).isEqualTo("확인했습니다");
+        assertThat(approved.get("signer_name")).isEqualTo("박사원");
+        assertThat(approved.get("signer_department_name")).isEqualTo(DEPARTMENT_NAME);
+        assertThat(approved.get("signer_grade_name")).isEqualTo("사원");
+        assertThat(approved.get("signer_duty_name")).isNull();
+        assertThat(lineTime("processed_at", document.getDocumentId(), 1)).isEqualTo(approvedAt);
+
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT approval_line_status FROM approval_line
+                WHERE  document_id = ? AND submission_round = 1 AND step = 2
+                """, String.class, document.getDocumentId())).isEqualTo("CURRENT");
+        assertThat(lineTime("arrived_at", document.getDocumentId(), 2)).isEqualTo(approvedAt);
+
+        Map<String, Object> history = jdbcTemplate.queryForMap("""
+                SELECT step, business_actor_employee_id, session_login_history_id, content_hash
+                FROM   document_history
+                WHERE  document_id = ? AND submission_round = 1 AND document_event_type = 'APPROVED'
+                """, document.getDocumentId());
+        assertThat(history.get("step")).isEqualTo(1);
+        assertThat(history.get("business_actor_employee_id")).isEqualTo(drafterEmployeeId);
+        assertThat(history.get("session_login_history_id")).isEqualTo(SESSION_LOGIN_HISTORY_ID);
+        assertThat(history.get("content_hash")).isNull();
+    }
+
+    @Test
+    @WithRegularAccount
+    @DisplayName("이미 처리된 칸의 승인을 다시 저장하면 NOT_APPROVAL_TURN으로 거절한다.")
+    void rejectsApprovalOfProcessedStep() {
+        Document document = documentRepository.findForApproval(documentWithTwoSteps().getDocumentId()).orElseThrow();
+        ApprovalResult result = approve(document, LocalDateTime.now(clock));
+        documentRepository.saveApproval(document, result);
+
+        assertThatThrownBy(() -> documentRepository.saveApproval(document, result))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.NOT_APPROVAL_TURN);
+    }
+
+    private Document documentWithTwoSteps() {
+        Document document = submittedDocument();
+        documentRepository.saveSubmission(document);
+        LocalDateTime now = LocalDateTime.now(clock);
+        Long accountId = currentAccountProvider.currentAccountId();
+        jdbcTemplate.update("""
+                INSERT INTO approval_line (document_id, submission_round, step, step_department_name,
+                                           step_department_type, step_duty_name, approval_line_status,
+                                           original_approver_employee_id, approver_employee_id, approver_type,
+                                           created_at, created_by, updated_at, updated_by)
+                VALUES (?, 1, 2, '경영지원실', 'OFFICE', '실장', 'WAITING', ?, ?, 'HEAD', ?, ?, ?, ?)
+                """, document.getDocumentId(), document.getDrafterEmployeeId(), document.getDrafterEmployeeId(),
+                now, accountId, now, accountId);
+        return document;
+    }
+
+    private ApprovalResult approve(Document document, LocalDateTime approvedAt) {
+        long drafterEmployeeId = document.getDrafterEmployeeId();
+        ApprovalProcessType processType = document.checkApprovableBy(drafterEmployeeId, 1, List.of());
+        ApprovalProcess process = new ApprovalProcess(drafterEmployeeId, processType, approvedAt, "확인했습니다",
+                new ApproverSignature("박사원", DEPARTMENT_NAME, "사원", null));
+        return document.approve(process, SESSION_LOGIN_HISTORY_ID);
+    }
+
+    private LocalDateTime lineTime(String column, long documentId, int step) {
+        return jdbcTemplate.queryForObject(
+                "SELECT " + column + " FROM approval_line WHERE document_id = ? AND submission_round = 1 AND step = ?",
+                LocalDateTime.class, documentId, step);
     }
 
     private Document submittedDocument() {

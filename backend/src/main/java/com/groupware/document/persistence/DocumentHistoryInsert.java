@@ -1,16 +1,19 @@
 package com.groupware.document.persistence;
 
+import com.groupware.document.domain.ApprovalHistory;
 import com.groupware.document.domain.DocumentEventType;
 import com.groupware.document.domain.DocumentHistory;
 import lombok.Getter;
 
 import java.time.LocalDateTime;
+import java.util.Objects;
 
 @Getter
 class DocumentHistoryInsert {
 
     private final long documentId;
     private final int submissionRound;
+    private final Integer step;
     private final DocumentEventType documentEventType;
     private final long businessActorEmployeeId;
     private final long sessionLoginHistoryId;
@@ -20,11 +23,33 @@ class DocumentHistoryInsert {
     private Long createdBy;
 
     DocumentHistoryInsert(DocumentVersionInsert documentVersion, DocumentHistory documentHistory) {
-        this.documentId = documentVersion.getDocumentId();
-        this.submissionRound = documentVersion.getSubmissionRound();
-        this.documentEventType = documentHistory.documentEventType();
-        this.businessActorEmployeeId = documentHistory.businessActorEmployeeId();
-        this.sessionLoginHistoryId = documentHistory.sessionLoginHistoryId();
-        this.contentHash = documentVersion.getContentHash();
+        this(documentVersion.getDocumentId(), documentVersion.getSubmissionRound(), null,
+                documentHistory.documentEventType(), documentHistory.businessActorEmployeeId(),
+                documentHistory.sessionLoginHistoryId(), documentVersion.getContentHash());
+    }
+
+    DocumentHistoryInsert(long documentId, int submissionRound, ApprovalHistory approvalHistory,
+                          String versionContentHash) {
+        this(documentId, submissionRound, approvalHistory.step(), approvalHistory.documentEventType(),
+                approvalHistory.businessActorEmployeeId(), approvalHistory.sessionLoginHistoryId(),
+                versionContentHash);
+    }
+
+    private DocumentHistoryInsert(long documentId,
+                                  int submissionRound,
+                                  Integer step,
+                                  DocumentEventType documentEventType,
+                                  long businessActorEmployeeId,
+                                  long sessionLoginHistoryId,
+                                  String versionContentHash) {
+        this.documentId = documentId;
+        this.submissionRound = submissionRound;
+        this.step = step;
+        this.documentEventType = documentEventType;
+        this.businessActorEmployeeId = businessActorEmployeeId;
+        this.sessionLoginHistoryId = sessionLoginHistoryId;
+        this.contentHash = documentEventType.carriesContentHash()
+                ? Objects.requireNonNull(versionContentHash, "versionContentHash")
+                : null;
     }
 }

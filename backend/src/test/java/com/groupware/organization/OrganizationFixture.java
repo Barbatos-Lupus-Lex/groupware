@@ -164,6 +164,18 @@ public class OrganizationFixture {
                 assignedAt, accountId, updatedAt, accountId);
     }
 
+    void proxy(long originalApproverEmployeeId, long proxyEmployeeId, LocalDateTime startAt, LocalDateTime endAt,
+               LocalDateTime canceledAt) {
+        Long canceledBy = canceledAt == null ? null : accountId;
+        insert(jdbcTemplate, """
+                INSERT INTO proxy_assignment (original_approver_employee_id, proxy_employee_id, start_at, end_at,
+                                              canceled_at, canceled_by, created_at, created_by, updated_at, updated_by,
+                                              version)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+                """, originalApproverEmployeeId, proxyEmployeeId, startAt, endAt, canceledAt, canceledBy,
+                now, accountId, now, accountId);
+    }
+
     private long appointment(long employeeId, String appointmentType, LocalDate effectiveDate) {
         return insert(jdbcTemplate, """
                 INSERT INTO appointment (employee_id, appointment_type, effective_date, reason, self_related,

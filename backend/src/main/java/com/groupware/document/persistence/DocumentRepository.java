@@ -2,11 +2,11 @@ package com.groupware.document.persistence;
 
 import com.groupware.common.BusinessException;
 import com.groupware.common.ErrorCode;
-import com.groupware.document.domain.ApprovalLineStep;
-import com.groupware.document.domain.Document;
+import com.groupware.document.domain.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -29,6 +29,11 @@ public class DocumentRepository {
                 .map(row -> toDocument(row));
     }
 
+    public Optional<Document> findForApproval(long documentId) {
+        return documentMapper.findById(documentId)
+                .map(row -> toDocumentWithCurrentRoundSteps(row));
+    }
+
     public Optional<Document> findByIdAndDrafter(long documentId, long drafterEmployeeId) {
         return documentMapper.findByIdAndDrafter(documentId, drafterEmployeeId)
                 .map(row -> toDocument(row));
@@ -39,6 +44,29 @@ public class DocumentRepository {
                 row.drafterEmployeeId(), row.disclosureScopeType(), row.urgent(), row.body(),
                 row.workingSavedAt(), row.version(), row.submissionRound(),
                 row.draftDepartmentId(), row.managingDepartmentId(), row.lastSubmittedAt());
+    }
+
+    private Document toDocumentWithCurrentRoundSteps(DocumentRow row) {
+        ApprovalLineSteps currentRoundSteps = new ApprovalLineSteps(findCurrentRoundSteps(row));
+        return Document.restoreWithCurrentRoundSteps(row.documentId(), row.documentStatus(), row.formVersionId(),
+                row.title(), row.drafterEmployeeId(), row.disclosureScopeType(), row.urgent(), row.body(),
+                row.workingSavedAt(), row.version(), row.submissionRound(),
+                row.draftDepartmentId(), row.managingDepartmentId(), row.lastSubmittedAt(), currentRoundSteps);
+    }
+
+    private List<ApprovalLineStep> findCurrentRoundSteps(DocumentRow row) {
+        if (row.submissionRound() == null) {
+            return List.of();
+        }
+        return approvalLineMapper.findByRound(row.documentId(), row.submissionRound()).stream()
+                .map(line -> toApprovalLineStep(line))
+                .toList();
+    }
+
+    private ApprovalLineStep toApprovalLineStep(ApprovalLineRow row) {
+        ApprovalStep approvalStep = new ApprovalStep(row.step(), row.stepDepartmentName(), row.stepDepartmentType(),
+                row.stepDutyName(), row.originalApproverEmployeeId(), row.approverEmployeeId(), row.approverType());
+        return ApprovalLineStep.restore(approvalStep, row.approvalLineStatus(), row.arrivedAt());
     }
 
     public int updateDraft(Document document) {
@@ -65,5 +93,21 @@ public class DocumentRepository {
         if (updatedRows != 1) {
             throw new BusinessException(ErrorCode.DOCUMENT_VERSION_CONFLICT);
         }
+    }
+
+    public void saveApproval(Document document, ApprovalResult result) {
+        long documentId = document.getDocumentId();
+        int submissionRound = document.getSubmissionRound();
+        int approvedRows = approvalLineMapper.updateApproved(
+                new ApprovalLineApprovedUpdate(documentId, submissionRound, result.approvedStep()));
+        if (approvedRows != 1) {
+            throw new BusinessException(ErrorCode.NOT_APPROVAL_TURN);
+        }
+        int arrivedRows = approvalLineMapper.updateArrived(
+                new ApprovalLineArrivedUpdate(documentId, submissionRound, result.arrivedStep()));
+        if (arrivedRows != 1) {
+            throw new IllegalStateException("다음 결재 칸이 기다리는 상태가 아니어서 차례를 넘길 수 없습니다.");
+        }
+        documentHistoryMapper.insert(new DocumentHistoryInsert(documentId, submissionRound, result.history(), null));
     }
 }

@@ -50,6 +50,7 @@ class OrganizationQueryServiceTest {
     private FixtureDepartment division;
     private FixtureDepartment office;
     private FixtureDepartment team;
+    private FixtureGrade grade;
     private String gradeName;
 
     private long teamHead;            // 팀장: 기준일에 휴직 시작
@@ -66,7 +67,7 @@ class OrganizationQueryServiceTest {
     void setUp() {
         fixture = OrganizationFixture.prepare(
                 jdbcTemplate, currentAccountProvider.currentAccountId(), clock, START_DATE, BASE_DATE);
-        FixtureGrade grade = fixture.grade();
+        grade = fixture.grade();
         gradeName = grade.name();
 
         division = fixture.department("본부", DepartmentType.DIVISION, fixture.companyId());
@@ -202,5 +203,24 @@ class OrganizationQueryServiceTest {
                 .containsExactly(
                         tuple(team.id(), 1, firstActing, false),
                         tuple(team.id(), 2, secondActing, true));
+    }
+
+    @Test
+    @DisplayName("기준 시각에 유효한 대결 배정의 대결자를 모두 돌려주고, 시작 전·끝난 배정과 기준 시각에 취소된 배정은 뺀다")
+    void findsProxyEmployeesValidAtBaseTime() {
+        long validProxy = fixture.employee("대결자N", office.id(), grade.id());
+        long proxyStartingNow = fixture.employee("대결자O", office.id(), grade.id());
+        long notStartedProxy = fixture.employee("대결자P", office.id(), grade.id());
+        long endedProxy = fixture.employee("대결자Q", office.id(), grade.id());
+        long canceledProxy = fixture.employee("대결자R", office.id(), grade.id());
+        fixture.proxy(officeHead, validProxy, BASE_TIME.minusDays(1), BASE_TIME.plusDays(1), null);
+        fixture.proxy(officeHead, proxyStartingNow, BASE_TIME, BASE_TIME.plusDays(1), null);
+        fixture.proxy(officeHead, notStartedProxy, BASE_TIME.plusHours(1), BASE_TIME.plusDays(1), null);
+        fixture.proxy(officeHead, endedProxy, BASE_TIME.minusDays(2), BASE_TIME, null);
+        fixture.proxy(officeHead, canceledProxy, BASE_TIME.minusDays(1), BASE_TIME.plusDays(1), BASE_TIME);
+
+        List<Long> proxyEmployeeIds = organizationQueryService.findProxyEmployeeIds(officeHead, BASE_TIME);
+
+        assertThat(proxyEmployeeIds).containsExactly(validProxy, proxyStartingNow);
     }
 }

@@ -3,6 +3,19 @@
         PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.groupware.document.persistence.ApprovalLineMapper">
+    <resultMap id="approvalLineRow" type="com.groupware.document.persistence.ApprovalLineRow">
+        <constructor>
+            <idArg column="step" name="step" javaType="_int"/>
+            <arg column="step_department_name" name="stepDepartmentName" javaType="string"/>
+            <arg column="step_department_type" name="stepDepartmentType" javaType="com.groupware.organization.DepartmentType"/>
+            <arg column="step_duty_name" name="stepDutyName" javaType="string"/>
+            <arg column="approval_line_status" name="approvalLineStatus" javaType="com.groupware.document.domain.ApprovalLineStatus"/>
+            <arg column="original_approver_employee_id" name="originalApproverEmployeeId" javaType="_long"/>
+            <arg column="approver_employee_id" name="approverEmployeeId" javaType="_long"/>
+            <arg column="approver_type" name="approverType" javaType="com.groupware.document.domain.ApproverType"/>
+            <arg column="arrived_at" name="arrivedAt" javaType="java.time.LocalDateTime"/>
+        </constructor>
+    </resultMap>
 
     <insert id="insert">
         INSERT INTO approval_line (
@@ -39,4 +52,51 @@
         #{updatedBy}
         )
     </insert>
+
+    <select id="findByRound" resultMap="approvalLineRow">
+        SELECT step,
+        step_department_name,
+        step_department_type,
+        step_duty_name,
+        approval_line_status,
+        original_approver_employee_id,
+        approver_employee_id,
+        approver_type,
+        arrived_at
+        FROM   approval_line
+        WHERE  document_id = #{documentId}
+        AND    submission_round = #{submissionRound}
+        ORDER BY step
+    </select>
+
+    <update id="updateApproved">
+        UPDATE approval_line
+        SET    approval_line_status = 'APPROVED',
+        actual_approver_employee_id = #{actualApproverEmployeeId},
+        approval_process_type = #{approvalProcessType},
+        processed_at = #{processedAt},
+        opinion = #{opinion},
+        signer_name = #{signerName},
+        signer_department_name = #{signerDepartmentName},
+        signer_grade_name = #{signerGradeName},
+        signer_duty_name = #{signerDutyName},
+        updated_at = #{updatedAt},
+        updated_by = #{updatedBy}
+        WHERE  document_id = #{documentId}
+        AND    submission_round = #{submissionRound}
+        AND    step = #{step}
+        AND    approval_line_status = 'CURRENT'
+    </update>
+
+    <update id="updateArrived">
+        UPDATE approval_line
+        SET    approval_line_status = 'CURRENT',
+        arrived_at = #{arrivedAt},
+        updated_at = #{updatedAt},
+        updated_by = #{updatedBy}
+        WHERE  document_id = #{documentId}
+        AND    submission_round = #{submissionRound}
+        AND    step = #{step}
+        AND    approval_line_status = 'WAITING'
+    </update>
 </mapper>
