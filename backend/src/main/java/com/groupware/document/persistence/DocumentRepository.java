@@ -34,6 +34,10 @@ public class DocumentRepository {
                 .map(row -> toDocumentWithCurrentRoundSteps(row));
     }
 
+    public Optional<Long> findManagingDepartmentId(long documentId) {
+        return documentMapper.findManagingDepartmentId(documentId);
+    }
+
     public Optional<Document> findByIdAndDrafter(long documentId, long drafterEmployeeId) {
         return documentMapper.findByIdAndDrafter(documentId, drafterEmployeeId)
                 .map(row -> toDocument(row));

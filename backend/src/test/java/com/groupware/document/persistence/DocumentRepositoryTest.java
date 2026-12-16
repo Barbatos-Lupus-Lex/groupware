@@ -144,6 +144,35 @@ public class DocumentRepositoryTest {
 
     @Test
     @WithRegularAccount
+    @DisplayName("상신한 문서의 관리 부서 id를 락 없이 읽어 돌려준다.")
+    void findsManagingDepartmentIdOfSubmittedDocument() {
+        Document document = singleStepDocument();
+
+        assertThat(documentRepository.findManagingDepartmentId(document.getDocumentId()))
+                .contains(document.getManagingDepartmentId());
+    }
+
+    @Test
+    @WithRegularAccount
+    @DisplayName("상신 전 임시저장 문서와 없는 문서의 관리 부서 id는 빈 값을 돌려준다.")
+    void returnsEmptyManagingDepartmentIdBeforeSubmission() {
+        Long formId = jdbcTemplate.queryForObject(
+                "SELECT form_id FROM form WHERE form_code = ?", Long.class, FORM_CODE
+        );
+        CurrentFormVersion formVersion = formQueryService.findCurrentByFormId(formId).orElseThrow();
+        Long drafterEmployeeId = jdbcTemplate.queryForObject(
+                "SELECT employee_id FROM account WHERE account_id = ?", Long.class,
+                currentAccountProvider.currentAccountId()
+        );
+        Long draftId = documentRepository.save(
+                Document.draft(formVersion, drafterEmployeeId, "휴가 신청", BODY_WITH_QUOTES, true, LocalDateTime.now(clock)));
+
+        assertThat(documentRepository.findManagingDepartmentId(draftId)).isEmpty();
+        assertThat(documentRepository.findManagingDepartmentId(Long.MAX_VALUE)).isEmpty();
+    }
+
+    @Test
+    @WithRegularAccount
     @DisplayName("임시저장 문서를 처음 상신해 저장하면 문서가 IN_PROGRESS, 회차 1이 되고, 기안 부서와 관리 부서가 채워지며, 작업본이 비워지고 version이 1 오른다.")
     void savesSubmittedDocument() {
         Document document = submittedDocument();
@@ -503,3 +532,4 @@ public class DocumentRepositoryTest {
         return departments.createApprovalLine(new ApprovalLineDrafter(drafterEmployeeId, null), DepartmentType.TEAM);
     }
 }
+

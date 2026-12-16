@@ -75,6 +75,12 @@
         FOR UPDATE
     </select>
 
+    <select id="findManagingDepartmentId" resultType="long">
+        SELECT d.managing_department_id
+        FROM   document AS d
+        WHERE  d.document_id = #{documentId}
+    </select>
+
     <select id="findByIdAndDrafter" resultMap="documentRow">
         SELECT document_id,
         document_status,

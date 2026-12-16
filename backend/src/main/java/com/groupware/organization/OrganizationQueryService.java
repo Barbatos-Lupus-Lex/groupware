@@ -22,6 +22,10 @@ public class OrganizationQueryService {
         return organizationQueryMapper.findDepartmentChain(departmentId, baseDate);
     }
 
+    public Optional<String> findDepartmentName(long departmentId, LocalDate baseDate) {
+        return organizationQueryMapper.findDepartmentName(departmentId, baseDate);
+    }
+
     public List<SeatHolder> findSeatHolders(List<Long> departmentIds, LocalDate baseDate) {
         if (departmentIds.isEmpty()) {
             return List.of();

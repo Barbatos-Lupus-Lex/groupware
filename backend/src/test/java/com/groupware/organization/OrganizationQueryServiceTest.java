@@ -17,6 +17,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
@@ -163,6 +164,23 @@ class OrganizationQueryServiceTest {
     }
 
     @Test
+    @DisplayName("기준일의 부서 이름을 돌려주고, 이름이 바뀐 날부터는 새 이름을 돌려준다")
+    void findsDepartmentNameOnBaseDate() {
+        LocalDate renamedDate = BASE_DATE.plusDays(1);
+        String renamedName = team.name() + " 새이름";
+        renameTeam(team.id(), renamedDate, renamedName);
+
+        assertThat(organizationQueryService.findDepartmentName(team.id(), BASE_DATE)).contains(team.name());
+        assertThat(organizationQueryService.findDepartmentName(team.id(), renamedDate)).contains(renamedName);
+    }
+
+    @Test
+    @DisplayName("기준일에 부서 이력이 없으면 빈 값을 돌려준다")
+    void returnsEmptyDepartmentNameBeforeHistoryStarts() {
+        assertThat(organizationQueryService.findDepartmentName(team.id(), START_DATE.minusDays(1))).isEmpty();
+    }
+
+    @Test
     @DisplayName("부서장과 부부서장만 휴직 여부와 함께 돌려주고, 시작일은 포함하고 복직일은 포함하지 않는다")
     void findsSeatHoldersWithLeaveStatus() {
         List<SeatHolder> seatHolders = organizationQueryService.findSeatHolders(
@@ -222,5 +240,21 @@ class OrganizationQueryServiceTest {
         List<Long> proxyEmployeeIds = organizationQueryService.findProxyEmployeeIds(officeHead, BASE_TIME);
 
         assertThat(proxyEmployeeIds).containsExactly(validProxy, proxyStartingNow);
+    }
+
+    private void renameTeam(long teamId, LocalDate renamedDate, String renamedName) {
+        Map<String, Object> current = jdbcTemplate.queryForMap("""
+                SELECT parent_department_id, reorganization_id
+                FROM   department_history
+                WHERE  department_id = ? AND end_date IS NULL
+                """, teamId);
+        jdbcTemplate.update("UPDATE department_history SET end_date = ? WHERE department_id = ? AND end_date IS NULL",
+                renamedDate, teamId);
+        jdbcTemplate.update("""
+                INSERT INTO department_history (department_id, start_date, department_name, parent_department_id,
+                                                department_type, reorganization_id, created_at, created_by)
+                VALUES (?, ?, ?, ?, 'TEAM', ?, ?, ?)
+                """, teamId, renamedDate, renamedName, current.get("parent_department_id"),
+                current.get("reorganization_id"), LocalDateTime.now(clock), currentAccountProvider.currentAccountId());
     }
 }
