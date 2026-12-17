@@ -18,7 +18,7 @@ public enum ErrorCode {
     APPROVAL_LINE_UNAVAILABLE(HttpStatus.CONFLICT, "결재선을 정할 수 없어 상신할 수 없습니다. 관리자에게 문의해 주세요."),
     DOCUMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "문서를 찾을 수 없습니다."),
     DOCUMENT_NOT_DRAFT(HttpStatus.CONFLICT, "이미 상신된 문서는 고칠 수 없습니다."),
-    DOCUMENT_VERSION_CONFLICT(HttpStatus.CONFLICT, "다른 곳에서 먼저 고쳤습니다. 다시 불러온 뒤 고쳐 주세요."),
+    DOCUMENT_VERSION_CONFLICT(HttpStatus.CONFLICT, "다른 곳에서 먼저 바뀌었습니다. 문서를 다시 불러와 주세요."),
     FORM_NOT_SUBMITTABLE(HttpStatus.CONFLICT, "사용하지 않는 양식이라 상신할 수 없습니다. 관리자에게 문의해 주세요."),
     DOCUMENT_NOT_IN_PROGRESS(HttpStatus.CONFLICT, "결재 중인 문서가 아닙니다."),
     DOCUMENT_RESUBMITTED(HttpStatus.CONFLICT, "문서가 다시 상신되었습니다. 새 내용을 불러온 뒤 결재해 주세요."),
