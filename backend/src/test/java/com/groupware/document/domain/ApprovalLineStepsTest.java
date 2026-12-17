@@ -55,4 +55,24 @@ public class ApprovalLineStepsTest {
         assertThatThrownBy(() -> current.arrive(ARRIVED_AT))
                 .isInstanceOf(IllegalStateException.class);
     }
+
+    @Test
+    @DisplayName("기다리는 칸은 반려할 수 없고, 사유 없이는 반려할 수 없으며, 끝난 칸은 중단할 수 없다.")
+    void stepStatusGuardsRejectAndStop() {
+        ApprovalLineStep waiting = ApprovalLineStep.restore(SECOND_SEAT, ApprovalLineStatus.WAITING, null);
+        ApprovalLineStep current = ApprovalLineStep.restore(FIRST_SEAT, ApprovalLineStatus.CURRENT, ARRIVED_AT);
+        ApproverSignature signature = new ApproverSignature("김팀장", "인사팀", "부장", "팀장");
+        ApprovalProcess withReason = new ApprovalProcess(11L, ApprovalProcessType.SELF, ARRIVED_AT, "다시 써 주세요",
+                signature);
+        ApprovalProcess withoutReason = new ApprovalProcess(11L, ApprovalProcessType.SELF, ARRIVED_AT, null,
+                signature);
+        ApprovalLineStep rejected = current.reject(withReason);
+
+        assertThatThrownBy(() -> waiting.reject(withReason))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> current.reject(withoutReason))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> rejected.stop())
+                .isInstanceOf(IllegalStateException.class);
+    }
 }
