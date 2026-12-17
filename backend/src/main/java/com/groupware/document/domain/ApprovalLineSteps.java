@@ -1,8 +1,5 @@
 package com.groupware.document.domain;
 
-import com.groupware.common.BusinessException;
-import com.groupware.common.ErrorCode;
-
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -35,19 +32,27 @@ public final class ApprovalLineSteps {
     }
 
     ApprovalProcessType processTypeFor(long employeeId, List<Long> proxyEmployeeIds, long drafterEmployeeId) {
+        return availabilityFor(employeeId, proxyEmployeeIds, drafterEmployeeId).toProcessType();
+    }
+
+    ApprovalAvailability availabilityFor(long employeeId, List<Long> proxyEmployeeIds, long drafterEmployeeId) {
+        boolean proxiesOverlap = proxyEmployeeIds.size() > 1;
         if (currentStep().isHeldBy(employeeId)) {
-            return ApprovalProcessType.SELF;
+            if (proxiesOverlap) {
+                return ApprovalAvailability.SELF_WITH_PROXY_OVERLAP;
+            }
+            return ApprovalAvailability.SELF;
         }
         if (!proxyEmployeeIds.contains(employeeId)) {
-            throw new BusinessException(ErrorCode.NOT_APPROVAL_TURN);
+            return ApprovalAvailability.NONE;
         }
-        if (proxyEmployeeIds.size() > 1) {
-            throw new BusinessException(ErrorCode.PROXY_ASSIGNMENT_OVERLAPPED);
+        if (proxiesOverlap) {
+            return ApprovalAvailability.PROXY_OVERLAPPED;
         }
         if (drafterEmployeeId == employeeId) {
-            throw new BusinessException(ErrorCode.NOT_APPROVAL_TURN);
+            return ApprovalAvailability.NONE;
         }
-        return ApprovalProcessType.PROXY;
+        return ApprovalAvailability.PROXY;
     }
 
     private ApprovalHistory historyOf(DocumentEventType eventType, ApprovalLineStep step, ApprovalProcess process,
