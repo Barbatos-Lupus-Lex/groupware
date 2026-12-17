@@ -15,4 +15,11 @@ public enum DocumentEventType {
             case SUBMITTED, WITHDRAWN, RESUBMITTED -> false;
         };
     }
+
+    public boolean carriesContentHash() {
+        return switch (this) {
+            case SUBMITTED, RESUBMITTED, FINAL_APPROVED -> true;
+            case APPROVED, REJECTED, WITHDRAWN -> false;
+        };
+    }
 }

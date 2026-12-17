@@ -5,111 +5,129 @@
 <mapper namespace="com.groupware.organization.OrganizationQueryMapper">
     <select id="findAffiliation" resultType="com.groupware.organization.EmployeeAffiliation">
         SELECT e.employee_id,
-               e.employee_name,
-               dm.department_id,
-               dh.department_name,
-               dh.department_type,
-               da.duty_type,
-               gnh.grade_name
+        e.employee_name,
+        dm.department_id,
+        dh.department_name,
+        dh.department_type,
+        da.duty_type,
+        gnh.grade_name
         FROM employee AS e
         JOIN department_membership AS dm
-          ON dm.employee_id = e.employee_id
-         AND dm.start_date &lt;= #{baseDate}
-         AND (dm.end_date IS NULL OR dm.end_date > #{baseDate})
+        ON dm.employee_id = e.employee_id
+        AND dm.start_date &lt;= #{baseDate}
+        AND (dm.end_date IS NULL OR dm.end_date > #{baseDate})
         JOIN department_history AS dh
-          ON dh.department_id = dm.department_id
-         AND dh.start_date &lt;= #{baseDate}
-         AND (dh.end_date IS NULL OR dh.end_date > #{baseDate})
+        ON dh.department_id = dm.department_id
+        AND dh.start_date &lt;= #{baseDate}
+        AND (dh.end_date IS NULL OR dh.end_date > #{baseDate})
         JOIN grade_period AS gp
-          ON gp.employee_id = e.employee_id
-         AND gp.start_date &lt;= #{baseDate}
-         AND (gp.end_date IS NULL OR gp.end_date > #{baseDate})
+        ON gp.employee_id = e.employee_id
+        AND gp.start_date &lt;= #{baseDate}
+        AND (gp.end_date IS NULL OR gp.end_date > #{baseDate})
         JOIN grade_name_history AS gnh
-          ON gnh.grade_id = gp.grade_id
-         AND gnh.start_date &lt;= #{baseDate}
-         AND (gnh.end_date IS NULL OR gnh.end_date > #{baseDate})
+        ON gnh.grade_id = gp.grade_id
+        AND gnh.start_date &lt;= #{baseDate}
+        AND (gnh.end_date IS NULL OR gnh.end_date > #{baseDate})
         LEFT JOIN duty_assignment AS da
-          ON da.employee_id = e.employee_id
-         AND da.department_id = dm.department_id
-         AND da.start_date &lt;= #{baseDate}
-         AND (da.end_date IS NULL OR da.end_date > #{baseDate})
+        ON da.employee_id = e.employee_id
+        AND da.department_id = dm.department_id
+        AND da.start_date &lt;= #{baseDate}
+        AND (da.end_date IS NULL OR da.end_date > #{baseDate})
         WHERE e.employee_id = #{employeeId}
-         AND e.hire_date &lt;= #{baseDate}
-         AND (e.termination_date IS NULL OR e.termination_date >= #{baseDate})
+        AND e.hire_date &lt;= #{baseDate}
+        AND (e.termination_date IS NULL OR e.termination_date >= #{baseDate})
     </select>
     <select id="findDepartmentChain" resultType="com.groupware.organization.ChainDepartment">
         WITH RECURSIVE department_chain (department_id, department_name, department_type, parent_department_id, depth) AS (
-            SELECT dh.department_id,
-                   dh.department_name,
-                   dh.department_type,
-                   dh.parent_department_id,
-                   0
-            FROM department_history AS dh
-            WHERE dh.department_id = #{departmentId}
-              AND dh.start_date &lt;= #{baseDate}
-              AND (dh.end_date IS NULL OR dh.end_date > #{baseDate})
-            UNION ALL
-            SELECT dh.department_id,
-                   dh.department_name,
-                   dh.department_type,
-                   dh.parent_department_id,
-                   dc.depth + 1
-            FROM department_chain AS dc
-            JOIN department_history AS dh
-              ON dh.department_id = dc.parent_department_id
-            WHERE dh.start_date &lt;= #{baseDate}
-             AND (dh.end_date IS NULL OR dh.end_date > #{baseDate})
+        SELECT dh.department_id,
+        dh.department_name,
+        dh.department_type,
+        dh.parent_department_id,
+        0
+        FROM department_history AS dh
+        WHERE dh.department_id = #{departmentId}
+        AND dh.start_date &lt;= #{baseDate}
+        AND (dh.end_date IS NULL OR dh.end_date > #{baseDate})
+        UNION ALL
+        SELECT dh.department_id,
+        dh.department_name,
+        dh.department_type,
+        dh.parent_department_id,
+        dc.depth + 1
+        FROM department_chain AS dc
+        JOIN department_history AS dh
+        ON dh.department_id = dc.parent_department_id
+        WHERE dh.start_date &lt;= #{baseDate}
+        AND (dh.end_date IS NULL OR dh.end_date > #{baseDate})
         )
         SELECT dc.department_id,
-               dc.department_name,
-               dc.department_type,
-               dc.depth
+        dc.department_name,
+        dc.department_type,
+        dc.depth
         FROM department_chain AS dc
         ORDER BY dc.depth
     </select>
+    <select id="findDepartmentName" resultType="string">
+        SELECT dh.department_name
+        FROM department_history AS dh
+        WHERE dh.department_id = #{departmentId}
+        AND dh.start_date &lt;= #{baseDate}
+        AND (dh.end_date IS NULL OR dh.end_date > #{baseDate})
+    </select>
+
     <select id="findSeatHolders" resultType="com.groupware.organization.SeatHolder">
         SELECT da.department_id,
-               da.duty_type,
-               da.employee_id,
-               EXISTS (SELECT 1
-                         FROM absence_period AS ap
-                         WHERE ap.employee_id = da.employee_id
-                         AND ap.start_date &lt;= #{baseDate}
-                         AND (ap.end_date IS NULL OR ap.end_date > #{baseDate})) AS on_leave
+        da.duty_type,
+        da.employee_id,
+        EXISTS (SELECT 1
+        FROM absence_period AS ap
+        WHERE ap.employee_id = da.employee_id
+        AND ap.start_date &lt;= #{baseDate}
+        AND (ap.end_date IS NULL OR ap.end_date > #{baseDate})) AS on_leave
         FROM duty_assignment AS da
         JOIN employee AS e
         ON e.employee_id = da.employee_id
         WHERE da.department_id IN
-              <foreach collection="departmentIds" item="departmentId" open="(" separator="," close=")">
-                  #{departmentId}
-              </foreach>
-            AND da.duty_type IN ('HEAD', 'DEPUTY_HEAD')
-            AND da.start_date &lt;= #{baseDate}
-            AND (da.end_date IS NULL OR da.end_date > #{baseDate})
-            AND e.hire_date &lt;= #{baseDate}
-            AND (e.termination_date IS NULL OR e.termination_date >= #{baseDate})
+        <foreach collection="departmentIds" item="departmentId" open="(" separator="," close=")">
+            #{departmentId}
+        </foreach>
+        AND da.duty_type IN ('HEAD', 'DEPUTY_HEAD')
+        AND da.start_date &lt;= #{baseDate}
+        AND (da.end_date IS NULL OR da.end_date > #{baseDate})
+        AND e.hire_date &lt;= #{baseDate}
+        AND (e.termination_date IS NULL OR e.termination_date >= #{baseDate})
     </select>
     <select id="findActingEmployees" resultType="com.groupware.organization.ActingEmployee">
         SELECT aa.department_id,
-               aa.priority,
-               aa.acting_employee_id,
-               EXISTS (SELECT 1
-                         FROM absence_period AS ap
-                         WHERE ap.employee_id = aa.acting_employee_id
-                           AND ap.start_date &lt;= #{baseDate}
-                           AND (ap.end_date IS NULL OR ap.end_date > #{baseDate})) AS on_leave
+        aa.priority,
+        aa.acting_employee_id,
+        EXISTS (SELECT 1
+        FROM absence_period AS ap
+        WHERE ap.employee_id = aa.acting_employee_id
+        AND ap.start_date &lt;= #{baseDate}
+        AND (ap.end_date IS NULL OR ap.end_date > #{baseDate})) AS on_leave
         FROM acting_assignment AS aa
         JOIN employee AS e
-          ON e.employee_id = aa.acting_employee_id
+        ON e.employee_id = aa.acting_employee_id
         WHERE aa.department_id IN
-                <foreach collection="departmentIds" item="departmentId" open="(" separator="," close=")">
-                    #{departmentId}
-                </foreach>
-           AND aa.created_at &lt;= #{baseTime}
-           AND (aa.canceled_at IS NULL OR aa.canceled_at > #{baseTime})
-           AND e.hire_date &lt;= #{baseDate}
-           AND (e.termination_date IS NULL OR e.termination_date >= #{baseDate})
-         ORDER BY aa.department_id, aa.priority
+        <foreach collection="departmentIds" item="departmentId" open="(" separator="," close=")">
+            #{departmentId}
+        </foreach>
+        AND aa.created_at &lt;= #{baseTime}
+        AND (aa.canceled_at IS NULL OR aa.canceled_at > #{baseTime})
+        AND e.hire_date &lt;= #{baseDate}
+        AND (e.termination_date IS NULL OR e.termination_date >= #{baseDate})
+        ORDER BY aa.department_id, aa.priority
+    </select>
+
+    <select id="findProxyEmployeeIds" resultType="long">
+        SELECT pa.proxy_employee_id
+        FROM proxy_assignment AS pa
+        WHERE pa.original_approver_employee_id = #{originalApproverEmployeeId}
+        AND pa.start_at &lt;= #{baseTime}
+        AND pa.end_at > #{baseTime}
+        AND (pa.canceled_at IS NULL OR pa.canceled_at > #{baseTime})
+        ORDER BY pa.proxy_assignment_id
     </select>
 
 </mapper>

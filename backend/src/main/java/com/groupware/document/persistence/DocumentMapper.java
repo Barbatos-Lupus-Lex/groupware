@@ -12,6 +12,8 @@ interface DocumentMapper {
 
     Optional<DocumentRow> findById(long documentId);
 
+    Optional<Long> findManagingDepartmentId(long documentId);
+
     Optional<DocumentRow> findByIdAndDrafter(
             @Param("documentId") long documentId,
             @Param("drafterEmployeeId") long drafterEmployeeId
@@ -20,4 +22,6 @@ interface DocumentMapper {
     int updateDraft(Document document);
 
     int updateSubmission(Document document);
+
+    int updateCompletion(DocumentCompletedUpdate documentCompletedUpdate);
 }

@@ -75,6 +75,12 @@
         FOR UPDATE
     </select>
 
+    <select id="findManagingDepartmentId" resultType="long">
+        SELECT d.managing_department_id
+        FROM   document AS d
+        WHERE  d.document_id = #{documentId}
+    </select>
+
     <select id="findByIdAndDrafter" resultMap="documentRow">
         SELECT document_id,
         document_status,
@@ -125,6 +131,19 @@
         d.version = d.version + 1
         WHERE  d.document_id = #{documentId}
         AND    d.document_status = 'DRAFT'
+        AND    d.version = #{version}
+    </update>
+
+    <update id="updateCompletion">
+        UPDATE document AS d
+        SET    d.document_status = #{status},
+        d.document_no = #{documentNo},
+        d.completed_at = #{completedAt},
+        d.updated_at = #{updatedAt},
+        d.updated_by = #{updatedBy},
+        d.version = d.version + 1
+        WHERE  d.document_id = #{documentId}
+        AND    d.document_status = 'IN_PROGRESS'
         AND    d.version = #{version}
     </update>
 </mapper>

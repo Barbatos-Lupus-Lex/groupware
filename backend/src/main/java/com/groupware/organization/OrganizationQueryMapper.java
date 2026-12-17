@@ -21,6 +21,11 @@ interface OrganizationQueryMapper {
             @Param("baseDate") LocalDate baseDate
     );
 
+    Optional<String> findDepartmentName(
+            @Param("departmentId") long departmentId,
+            @Param("baseDate") LocalDate baseDate
+    );
+
     List<SeatHolder> findSeatHolders(
             @Param("departmentIds") List<Long> departmentIds,
             @Param("baseDate") LocalDate baseDate
@@ -30,5 +35,11 @@ interface OrganizationQueryMapper {
             @Param("departmentIds") List<Long> departmentIds,
             @Param("baseTime") LocalDateTime baseTime,
             @Param("baseDate") LocalDate baseDate
+    );
+
+
+    List<Long> findProxyEmployeeIds(
+            @Param("originalApproverEmployeeId") long originalApproverEmployeeId,
+            @Param("baseTime") LocalDateTime baseTime
     );
 }

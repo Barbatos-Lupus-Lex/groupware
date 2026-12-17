@@ -10,6 +10,7 @@ import lombok.Getter;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 @Getter
 public class Document {
@@ -26,6 +27,8 @@ public class Document {
     private Long draftDepartmentId;
     private Long managingDepartmentId;
     private LocalDateTime lastSubmittedAt;
+    private DocumentNumber documentNumber;
+    private LocalDateTime completedAt;
 
     //editDraft로만 변경한다.
     private String title;
@@ -36,6 +39,8 @@ public class Document {
     private List<ApprovalLineStep> approvalLineSteps = List.of();
     private DocumentVersion newVersion;
     private DocumentHistory newHistory;
+
+    private final ApprovalLineSteps currentRoundSteps;
 
     //insert 직전에 AuditColumnInterceptor가 채운다. 생성자에서 정하지 않으므로 final이 아니다
     private LocalDateTime createdAt;
@@ -57,7 +62,8 @@ public class Document {
             Integer submissionRound,
             Long draftDepartmentId,
             Long managingDepartmentId,
-            LocalDateTime lastSubmittedAt
+            LocalDateTime lastSubmittedAt,
+            ApprovalLineSteps currentRoundSteps
     ) {
         this.documentId = documentId;
         this.status = Objects.requireNonNull(status);
@@ -73,6 +79,7 @@ public class Document {
         this.draftDepartmentId = draftDepartmentId;
         this.managingDepartmentId = managingDepartmentId;
         this.lastSubmittedAt = lastSubmittedAt;
+        this.currentRoundSteps = Objects.requireNonNull(currentRoundSteps, "currentRoundSteps");
         requireWorkingContentWhileDraft();
     }
 
@@ -83,7 +90,8 @@ public class Document {
                                  boolean urgent,
                                  LocalDateTime now) {
         return new Document(null, DocumentStatus.DRAFT, formVersion.formVersionId(), title, drafterEmployeeId,
-                formVersion.disclosureScopeType(), urgent, body, now, 0, null, null, null, null);
+                formVersion.disclosureScopeType(), urgent, body, now, 0, null, null, null, null,
+                new ApprovalLineSteps(List.of()));
     }
 
     // DB에서 읽은 값으로 다시 만든다.
@@ -101,9 +109,29 @@ public class Document {
                                    Long draftDepartmentId,
                                    Long managingDepartmentId,
                                    LocalDateTime lastSubmittedAt) {
+        return restoreWithCurrentRoundSteps(documentId, status, formVersionId, title, drafterEmployeeId,
+                disclosureScopeType, urgent, body, workingSavedAt, version, submissionRound,
+                draftDepartmentId, managingDepartmentId, lastSubmittedAt, new ApprovalLineSteps(List.of()));
+    }
+
+    public static Document restoreWithCurrentRoundSteps(Long documentId,
+                                                        DocumentStatus status,
+                                                        long formVersionId,
+                                                        String title,
+                                                        long drafterEmployeeId,
+                                                        String disclosureScopeType,
+                                                        boolean urgent,
+                                                        String body,
+                                                        LocalDateTime workingSavedAt,
+                                                        int version,
+                                                        Integer submissionRound,
+                                                        Long draftDepartmentId,
+                                                        Long managingDepartmentId,
+                                                        LocalDateTime lastSubmittedAt,
+                                                        ApprovalLineSteps currentRoundSteps) {
         return new Document(documentId, status, formVersionId, title, drafterEmployeeId,
                 disclosureScopeType, urgent, body, workingSavedAt, version, submissionRound,
-                draftDepartmentId, managingDepartmentId, lastSubmittedAt);
+                draftDepartmentId, managingDepartmentId, lastSubmittedAt, currentRoundSteps);
     }
 
     public void editDraft(String title, String body, boolean urgent, int expectedVersion, LocalDateTime now) {
@@ -152,6 +180,57 @@ public class Document {
         }
         this.body = null;
         this.workingSavedAt = null;
+    }
+
+    public Optional<Long> currentApproverEmployeeId() {
+        if (status != DocumentStatus.IN_PROGRESS) {
+            return Optional.empty();
+        }
+        return currentRoundSteps.currentApproverEmployeeId();
+    }
+
+    public ApprovalProcessType checkApprovableBy(long employeeId, int expectedSubmissionRound,
+                                                 List<Long> proxyEmployeeIds) {
+        if (!isRelatedTo(employeeId, proxyEmployeeIds)) {
+            throw new BusinessException(ErrorCode.DOCUMENT_NOT_FOUND);
+        }
+        checkInProgress();
+        if (submissionRound != expectedSubmissionRound) {
+            throw new BusinessException(ErrorCode.DOCUMENT_RESUBMITTED);
+        }
+        return currentRoundSteps.processTypeFor(employeeId, proxyEmployeeIds, drafterEmployeeId);
+    }
+
+    public ApprovalOutcome approve(ApprovalProcess process, long sessionLoginHistoryId) {
+        checkInProgress();
+        return currentRoundSteps.approveCurrent(process, sessionLoginHistoryId);
+    }
+
+    public void complete(FinalApproval finalApproval, DocumentNumber documentNumber) {
+        Objects.requireNonNull(finalApproval, "finalApproval");
+        Objects.requireNonNull(documentNumber, "documentNumber");
+        if (status != DocumentStatus.IN_PROGRESS || !currentRoundSteps.isCompletedBy(finalApproval)) {
+            throw new IllegalStateException("마지막 결재 칸을 승인한 결재 중 문서만 완료할 수 있습니다.");
+        }
+        LocalDateTime approvedAt = finalApproval.approvedStep().getProcess().processedAt();
+        if (documentNumber.year() != approvedAt.getYear()) {
+            throw new IllegalStateException("문서 번호의 연도는 완료한 해와 같아야 합니다.");
+        }
+        this.status = DocumentStatus.COMPLETED;
+        this.documentNumber = documentNumber;
+        this.completedAt = approvedAt;
+    }
+
+    private boolean isRelatedTo(long employeeId, List<Long> proxyEmployeeIds) {
+        return drafterEmployeeId == employeeId
+                || currentRoundSteps.approverIncludes(employeeId)
+                || proxyEmployeeIds.contains(employeeId);
+    }
+
+    private void checkInProgress() {
+        if (status != DocumentStatus.IN_PROGRESS) {
+            throw new BusinessException(ErrorCode.DOCUMENT_NOT_IN_PROGRESS);
+        }
     }
 
     private void checkUnchangedDraft(int expectedVersion) {
