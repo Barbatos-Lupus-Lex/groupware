@@ -12,4 +12,9 @@ public class BusinessException extends RuntimeException {
         this.errorCode = errorCode;
     }
 
+    public BusinessException(ErrorCode errorCode, String detail) {
+        super(errorCode.name() + ": " + detail);
+        this.errorCode = errorCode;
+    }
+
 }

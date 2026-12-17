@@ -21,7 +21,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BusinessException.class)
     public ProblemDetail handleBusinessException(BusinessException businessException) {
         ErrorCode errorCode = businessException.getErrorCode();
-        log.info("업무 예외: code = {}", errorCode.name());
+        log.info("업무 예외: {}", businessException.getMessage());
         ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(errorCode.getStatus(), errorCode.getMessage());
         problemDetail.setProperty("code",errorCode.name());
         return problemDetail;

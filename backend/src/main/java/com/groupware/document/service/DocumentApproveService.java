@@ -109,7 +109,10 @@ public class DocumentApproveService {
         }
         boolean changedAfterPreparation = !preparedDepartmentId.equals(Optional.of(managingDepartmentId));
         if (changedAfterPreparation) {
-            throw new BusinessException(ErrorCode.DOCUMENT_MANAGING_DEPARTMENT_CHANGED);
+            throw new BusinessException(ErrorCode.DOCUMENT_MANAGING_DEPARTMENT_CHANGED,
+                    "준비한 관리 부서 id = %s, 잠가 읽은 관리 부서 id = %d, 연도 = %d".formatted(
+                            preparedDepartmentId.map(departmentId -> String.valueOf(departmentId)).orElse("없음"),
+                            managingDepartmentId, year));
         }
         throw new IllegalStateException("준비한 관리 부서의 채번 레코드를 찾을 수 없습니다. 관리 부서 id = %d, 연도 = %d"
                 .formatted(managingDepartmentId, year));

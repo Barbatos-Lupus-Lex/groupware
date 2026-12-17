@@ -1,5 +1,7 @@
 package com.groupware.web;
 
+import com.groupware.common.BusinessException;
+import com.groupware.common.ErrorCode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.CannotAcquireLockException;
@@ -55,5 +57,18 @@ class GlobalExceptionHandlerTest {
         assertThat(response.getHeaders().getAllow()).containsExactly(HttpMethod.POST);
         assertThat(response.getBody()).isNotNull();
         assertThat(response.getBody().getStatus()).isEqualTo(HttpStatus.METHOD_NOT_ALLOWED.value());
+    }
+
+    @Test
+    @DisplayName("상세 값을 담은 업무 예외도 응답에는 고정 문구와 code만 싣고 상세 값은 싣지 않는다.")
+    void businessExceptionDetailIsNotInResponse() {
+        ProblemDetail problemDetail = globalExceptionHandler.handleBusinessException(
+                new BusinessException(ErrorCode.DOCUMENT_MANAGING_DEPARTMENT_CHANGED,
+                        "준비한 관리 부서 id = 7, 잠가 읽은 관리 부서 id = 8, 연도 = 2026"));
+
+        assertThat(problemDetail.getStatus()).isEqualTo(HttpStatus.CONFLICT.value());
+        assertThat(problemDetail.getProperties()).containsEntry("code", "DOCUMENT_MANAGING_DEPARTMENT_CHANGED");
+        assertThat(problemDetail.getDetail())
+                .isEqualTo(ErrorCode.DOCUMENT_MANAGING_DEPARTMENT_CHANGED.getMessage());
     }
 }
