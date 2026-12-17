@@ -46,11 +46,14 @@ import java.util.Objects;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -295,6 +298,16 @@ public class DocumentApproveControllerTest {
         assertThat(jdbcTemplate.queryForObject("SELECT document_status FROM document WHERE document_id = ?",
                 String.class, documentId)).isEqualTo("IN_PROGRESS");
         assertThat(finalApprovedHistoryCount(documentId)).isZero();
+    }
+
+    @Test
+    @DisplayName("승인 주소에 GET으로 요청하면 처리하지 않은 예외의 500이 아니라 405와 Allow 헤더를 돌려준다.")
+    void getOnApproveReturnsMethodNotAllowed() throws Exception {
+        mockMvc.perform(get("/api/documents/1/approve")
+                        .with(authentication(loggedIn(teamHeadAccountId))))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(header().string("Allow", containsString("POST")))
+                .andExpect(jsonPath("$.status").value(405));
     }
 
     @Test
