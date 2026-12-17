@@ -54,49 +54,49 @@
     </insert>
 
     <select id="findByRound" resultMap="approvalLineRow">
-        SELECT step,
-        step_department_name,
-        step_department_type,
-        step_duty_name,
-        approval_line_status,
-        original_approver_employee_id,
-        approver_employee_id,
-        approver_type,
-        arrived_at
-        FROM   approval_line
-        WHERE  document_id = #{documentId}
-        AND    submission_round = #{submissionRound}
-        ORDER BY step
+        SELECT al.step,
+        al.step_department_name,
+        al.step_department_type,
+        al.step_duty_name,
+        al.approval_line_status,
+        al.original_approver_employee_id,
+        al.approver_employee_id,
+        al.approver_type,
+        al.arrived_at
+        FROM   approval_line AS al
+        WHERE  al.document_id = #{documentId}
+        AND    al.submission_round = #{submissionRound}
+        ORDER BY al.step
     </select>
 
     <update id="updateApproved">
-        UPDATE approval_line
-        SET    approval_line_status = 'APPROVED',
-        actual_approver_employee_id = #{actualApproverEmployeeId},
-        approval_process_type = #{approvalProcessType},
-        processed_at = #{processedAt},
-        opinion = #{opinion},
-        signer_name = #{signerName},
-        signer_department_name = #{signerDepartmentName},
-        signer_grade_name = #{signerGradeName},
-        signer_duty_name = #{signerDutyName},
-        updated_at = #{updatedAt},
-        updated_by = #{updatedBy}
-        WHERE  document_id = #{documentId}
-        AND    submission_round = #{submissionRound}
-        AND    step = #{step}
-        AND    approval_line_status = 'CURRENT'
+        UPDATE approval_line AS al
+        SET    al.approval_line_status = 'APPROVED',
+        al.actual_approver_employee_id = #{actualApproverEmployeeId},
+        al.approval_process_type = #{approvalProcessType},
+        al.processed_at = #{processedAt},
+        al.opinion = #{opinion},
+        al.signer_name = #{signerName},
+        al.signer_department_name = #{signerDepartmentName},
+        al.signer_grade_name = #{signerGradeName},
+        al.signer_duty_name = #{signerDutyName},
+        al.updated_at = #{updatedAt},
+        al.updated_by = #{updatedBy}
+        WHERE  al.document_id = #{documentId}
+        AND    al.submission_round = #{submissionRound}
+        AND    al.step = #{step}
+        AND    al.approval_line_status = 'CURRENT'
     </update>
 
     <update id="updateArrived">
-        UPDATE approval_line
-        SET    approval_line_status = 'CURRENT',
-        arrived_at = #{arrivedAt},
-        updated_at = #{updatedAt},
-        updated_by = #{updatedBy}
-        WHERE  document_id = #{documentId}
-        AND    submission_round = #{submissionRound}
-        AND    step = #{step}
-        AND    approval_line_status = 'WAITING'
+        UPDATE approval_line AS al
+        SET    al.approval_line_status = 'CURRENT',
+        al.arrived_at = #{arrivedAt},
+        al.updated_at = #{updatedAt},
+        al.updated_by = #{updatedBy}
+        WHERE  al.document_id = #{documentId}
+        AND    al.submission_round = #{submissionRound}
+        AND    al.step = #{step}
+        AND    al.approval_line_status = 'WAITING'
     </update>
 </mapper>
