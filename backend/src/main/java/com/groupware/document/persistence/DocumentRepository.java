@@ -103,7 +103,7 @@ public class DocumentRepository {
         long documentId = document.getDocumentId();
         int submissionRound = document.getSubmissionRound();
         int approvedRows = approvalLineMapper.updateApproved(
-                new ApprovalLineApprovedUpdate(documentId, submissionRound, result.approvedStep()));
+                new ApprovalLineProcessedUpdate(documentId, submissionRound, result.approvedStep()));
         if (approvedRows != 1) {
             throw new BusinessException(ErrorCode.NOT_APPROVAL_TURN);
         }
@@ -117,7 +117,7 @@ public class DocumentRepository {
 
     public void saveApprovedStep(Document document, ApprovalLineStep approvedStep) {
         int approvedRows = approvalLineMapper.updateApproved(
-                new ApprovalLineApprovedUpdate(document.getDocumentId(), document.getSubmissionRound(), approvedStep));
+                new ApprovalLineProcessedUpdate(document.getDocumentId(), document.getSubmissionRound(), approvedStep));
         if (approvedRows != 1) {
             throw new BusinessException(ErrorCode.NOT_APPROVAL_TURN);
         }
@@ -138,6 +138,33 @@ public class DocumentRepository {
 
     private void updateCompletedDocument(Document document) {
         int updatedRows = documentMapper.updateCompletion(new DocumentCompletedUpdate(document));
+        if (updatedRows != 1) {
+            throw new BusinessException(ErrorCode.DOCUMENT_VERSION_CONFLICT);
+        }
+    }
+
+    public void saveRejection(Document document, RejectionResult result) {
+        if (document.getStatus() != DocumentStatus.REJECTED) {
+            throw new IllegalStateException("반려한 문서만 반려로 저장할 수 있습니다.");
+        }
+        long documentId = document.getDocumentId();
+        int submissionRound = document.getSubmissionRound();
+        int rejectedRows = approvalLineMapper.updateRejected(
+                new ApprovalLineProcessedUpdate(documentId, submissionRound, result.rejectedStep()));
+        if (rejectedRows != 1) {
+            throw new BusinessException(ErrorCode.NOT_APPROVAL_TURN);
+        }
+        int stoppedRows = approvalLineMapper.updateStopped(new ApprovalLineStoppedUpdate(documentId, submissionRound));
+        if (stoppedRows != result.stoppedSteps().size()) {
+            throw new IllegalStateException("중단할 결재 칸 수와 실제로 중단한 칸 수가 다릅니다. 문서 id = %d, 회차 = %d"
+                    .formatted(documentId, submissionRound));
+        }
+        updateRejectedDocument(document);
+        documentHistoryMapper.insert(new DocumentHistoryInsert(documentId, submissionRound, result.history(), null));
+    }
+
+    private void updateRejectedDocument(Document document) {
+        int updatedRows = documentMapper.updateRejection(new DocumentRejectedUpdate(document));
         if (updatedRows != 1) {
             throw new BusinessException(ErrorCode.DOCUMENT_VERSION_CONFLICT);
         }

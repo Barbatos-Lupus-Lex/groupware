@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
 import java.util.Objects;
 
 @Getter
-class ApprovalLineApprovedUpdate {
+class ApprovalLineProcessedUpdate {
 
     private final long documentId;
     private final int submissionRound;
@@ -27,7 +27,7 @@ class ApprovalLineApprovedUpdate {
     private LocalDateTime updatedAt;
     private Long updatedBy;
 
-    ApprovalLineApprovedUpdate(long documentId, int submissionRound, ApprovalLineStep approvedStep) {
+    ApprovalLineProcessedUpdate(long documentId, int submissionRound, ApprovalLineStep approvedStep) {
         ApprovalProcess process = Objects.requireNonNull(approvedStep.getProcess(), "process");
         ApproverSignature signature = process.signature();
         this.documentId = documentId;

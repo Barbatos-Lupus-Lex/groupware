@@ -48,6 +48,7 @@ public class DocumentRepositoryTest {
     private static final String DEPARTMENT_NAME = "인사팀";
     private static final long SESSION_LOGIN_HISTORY_ID = 1L;
     private static final String NUMBER_DEPARTMENT_NAME = "완료저장시험부서";
+    private static final String REJECTION_REASON = "예산 근거를 붙여 주세요";
 
     @Autowired
     private DocumentRepository documentRepository;
@@ -421,6 +422,103 @@ public class DocumentRepositoryTest {
         assertThat(finalApprovedHistoryCount(document.getDocumentId())).isZero();
     }
 
+    @Test
+    @WithRegularAccount
+    @DisplayName("반려를 저장하면 지금 칸은 사유와 서명이 채워진 REJECTED, 기다리던 칸은 처리 정보 없는 STOPPED가 되고, 칸 차례가 있고 지문이 없는 반려 이력이 남는다.")
+    void savesRejectedAndStoppedSteps() {
+        Document document = documentRepository.findForApproval(documentWithTwoSteps().getDocumentId()).orElseThrow();
+        long drafterEmployeeId = document.getDrafterEmployeeId();
+        LocalDateTime rejectedAt = LocalDateTime.now(clock);
+        RejectionResult result = reject(document, rejectedAt);
+
+        documentRepository.saveRejection(document, result);
+
+        Map<String, Object> rejected = jdbcTemplate.queryForMap("""
+                SELECT approval_line_status, actual_approver_employee_id, approval_process_type, opinion, signer_name
+                FROM   approval_line
+                WHERE  document_id = ? AND submission_round = 1 AND step = 1
+                """, document.getDocumentId());
+        assertThat(rejected.get("approval_line_status")).isEqualTo("REJECTED");
+        assertThat(rejected.get("actual_approver_employee_id")).isEqualTo(drafterEmployeeId);
+        assertThat(rejected.get("approval_process_type")).isEqualTo("SELF");
+        assertThat(rejected.get("opinion")).isEqualTo(REJECTION_REASON);
+        assertThat(rejected.get("signer_name")).isEqualTo("박사원");
+        assertThat(lineTime("processed_at", document.getDocumentId(), 1)).isEqualTo(rejectedAt);
+
+        Map<String, Object> stopped = jdbcTemplate.queryForMap("""
+                SELECT approval_line_status, actual_approver_employee_id, opinion, arrived_at, processed_at
+                FROM   approval_line
+                WHERE  document_id = ? AND submission_round = 1 AND step = 2
+                """, document.getDocumentId());
+        assertThat(stopped.get("approval_line_status")).isEqualTo("STOPPED");
+        assertThat(stopped.get("actual_approver_employee_id")).isNull();
+        assertThat(stopped.get("opinion")).isNull();
+        assertThat(stopped.get("arrived_at")).isNull();
+        assertThat(stopped.get("processed_at")).isNull();
+
+        Map<String, Object> history = jdbcTemplate.queryForMap("""
+                SELECT step, business_actor_employee_id, session_login_history_id, content_hash
+                FROM   document_history
+                WHERE  document_id = ? AND submission_round = 1 AND document_event_type = 'REJECTED'
+                """, document.getDocumentId());
+        assertThat(history.get("step")).isEqualTo(1);
+        assertThat(history.get("business_actor_employee_id")).isEqualTo(drafterEmployeeId);
+        assertThat(history.get("session_login_history_id")).isEqualTo(SESSION_LOGIN_HISTORY_ID);
+        assertThat(history.get("content_hash")).isNull();
+    }
+
+    @Test
+    @WithRegularAccount
+    @DisplayName("반려를 저장하면 문서는 REJECTED가 되고, 이번 회차 확정본의 본문이 작업본으로 복사되며, 작업본 저장 시각은 반려 시각이고 version이 1 오른다.")
+    void savesRejectedDocumentWithCopiedWorkingContent() {
+        Document document = documentRepository.findForApproval(documentWithTwoSteps().getDocumentId()).orElseThrow();
+        LocalDateTime rejectedAt = LocalDateTime.now(clock);
+        RejectionResult result = reject(document, rejectedAt);
+
+        documentRepository.saveRejection(document, result);
+
+        SavedDocument saved = SavedDocument.findById(jdbcTemplate, document.getDocumentId());
+        SavedDocumentVersion version = SavedDocumentVersion.findByDocumentAndRound(jdbcTemplate,
+                document.getDocumentId(), 1);
+        assertThat(saved.documentStatus()).isEqualTo("REJECTED");
+        assertThat(saved.workingContent()).isEqualTo(version.content());
+        assertThat(saved.workingSavedAt()).isEqualTo(rejectedAt);
+        assertThat(saved.version()).isEqualTo(document.getVersion() + 1);
+        assertThat(documentRepository.findById(document.getDocumentId()).orElseThrow().getBody())
+                .isEqualTo(BODY_WITH_QUOTES);
+    }
+
+    @Test
+    @WithRegularAccount
+    @DisplayName("반려를 저장하는 사이에 문서 version이 바뀌었으면 DOCUMENT_VERSION_CONFLICT로 거절한다.")
+    void rejectsRejectionWhenVersionChanged() {
+        Document document = documentRepository.findForApproval(documentWithTwoSteps().getDocumentId()).orElseThrow();
+        RejectionResult result = reject(document, LocalDateTime.now(clock));
+        jdbcTemplate.update("UPDATE document SET version = version + 1 WHERE document_id = ?", document.getDocumentId());
+
+        assertThatThrownBy(() -> documentRepository.saveRejection(document, result))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.DOCUMENT_VERSION_CONFLICT);
+    }
+
+    @Test
+    @WithRegularAccount
+    @DisplayName("반려하지 않은 문서를 반려로 저장하려 하면 IllegalStateException이 나고, 문서 상태와 이력은 그대로다.")
+    void rejectsSavingDocumentThatIsNotRejected() {
+        Document rejectedDocument = documentRepository.findForApproval(documentWithTwoSteps().getDocumentId())
+                .orElseThrow();
+        RejectionResult result = reject(rejectedDocument, LocalDateTime.now(clock));
+        Document inProgressDocument = documentRepository.findForApproval(documentWithTwoSteps().getDocumentId())
+                .orElseThrow();
+
+        assertThatThrownBy(() -> documentRepository.saveRejection(inProgressDocument, result))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(SavedDocument.findById(jdbcTemplate, inProgressDocument.getDocumentId()).documentStatus())
+                .isEqualTo("IN_PROGRESS");
+        assertThat(rejectedHistoryCount(inProgressDocument.getDocumentId())).isZero();
+    }
+
     private Document singleStepDocument() {
         Document document = submittedDocument();
         documentRepository.saveSubmission(document);
@@ -458,6 +556,14 @@ public class DocumentRepositoryTest {
         return finalApproval;
     }
 
+    private RejectionResult reject(Document document, LocalDateTime rejectedAt) {
+        long drafterEmployeeId = document.getDrafterEmployeeId();
+        ApprovalProcessType processType = document.checkApprovableBy(drafterEmployeeId, 1, List.of());
+        ApprovalProcess process = new ApprovalProcess(drafterEmployeeId, processType, rejectedAt, REJECTION_REASON,
+                new ApproverSignature("박사원", DEPARTMENT_NAME, "사원", null));
+        return document.reject(process, SESSION_LOGIN_HISTORY_ID);
+    }
+
     private ApprovalProcess approvalProcess(Document document, LocalDateTime approvedAt) {
         long drafterEmployeeId = document.getDrafterEmployeeId();
         ApprovalProcessType processType = document.checkApprovableBy(drafterEmployeeId, 1, List.of());
@@ -469,6 +575,13 @@ public class DocumentRepositoryTest {
         return Objects.requireNonNull(jdbcTemplate.queryForObject("""
                 SELECT COUNT(*) FROM document_history
                 WHERE  document_id = ? AND document_event_type = 'FINAL_APPROVED'
+                """, Integer.class, documentId));
+    }
+
+    private int rejectedHistoryCount(long documentId) {
+        return Objects.requireNonNull(jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM document_history
+                WHERE  document_id = ? AND document_event_type = 'REJECTED'
                 """, Integer.class, documentId));
     }
 
@@ -532,4 +645,3 @@ public class DocumentRepositoryTest {
         return departments.createApprovalLine(new ApprovalLineDrafter(drafterEmployeeId, null), DepartmentType.TEAM);
     }
 }
-

@@ -24,4 +24,6 @@ interface DocumentMapper {
     int updateSubmission(Document document);
 
     int updateCompletion(DocumentCompletedUpdate documentCompletedUpdate);
+
+    int updateRejection(DocumentRejectedUpdate documentRejectedUpdate);
 }

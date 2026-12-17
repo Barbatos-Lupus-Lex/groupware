@@ -14,7 +14,11 @@ interface ApprovalLineMapper {
             @Param("submissionRound") int submissionRound
     );
 
-    int updateApproved(ApprovalLineApprovedUpdate approvalLineApprovedUpdate);
+    int updateApproved(ApprovalLineProcessedUpdate approvalLineProcessedUpdate);
 
     int updateArrived(ApprovalLineArrivedUpdate approvalLineArrivedUpdate);
+
+    int updateRejected(ApprovalLineProcessedUpdate approvalLineProcessedUpdate);
+
+    int updateStopped(ApprovalLineStoppedUpdate approvalLineStoppedUpdate);
 }
