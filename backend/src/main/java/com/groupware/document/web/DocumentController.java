@@ -15,6 +15,7 @@ class DocumentController {
     private final DocumentDraftService documentDraftService;
     private final DocumentSubmitService documentSubmitService;
     private final DocumentApproveService documentApproveService;
+    private final DocumentRejectService documentRejectService;
 
     @PostMapping("/api/documents")
     @ResponseStatus(HttpStatus.CREATED)
@@ -50,5 +51,14 @@ class DocumentController {
             @Valid @RequestBody ApproveDocumentRequest request
     ) {
         return documentApproveService.approve(new ApproveDocumentCommand(authenticatedAccount, documentId, request));
+    }
+
+    @PostMapping("/api/documents/{documentId}/reject")
+    DocumentRejectedResponse reject(
+            @AuthenticationPrincipal AuthenticatedAccount authenticatedAccount,
+            @PathVariable long documentId,
+            @Valid @RequestBody RejectDocumentRequest request
+    ) {
+        return documentRejectService.reject(new RejectDocumentCommand(authenticatedAccount, documentId, request));
     }
 }
