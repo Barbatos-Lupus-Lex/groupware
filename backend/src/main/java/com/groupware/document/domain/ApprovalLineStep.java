@@ -66,6 +66,10 @@ public class ApprovalLineStep {
         return status == ApprovalLineStatus.CURRENT;
     }
 
+    boolean isWaiting() {
+        return status == ApprovalLineStatus.WAITING;
+    }
+
     boolean isHeldBy(long employeeId) {
         return approverEmployeeId == employeeId;
     }
@@ -76,6 +80,26 @@ public class ApprovalLineStep {
             throw new IllegalStateException("지금 차례인 결재 칸만 승인할 수 있습니다.");
         }
         return new ApprovalLineStep(this, ApprovalLineStatus.APPROVED, arrivedAt, process);
+    }
+
+    ApprovalLineStep reject(ApprovalProcess process) {
+        Objects.requireNonNull(process, "process");
+        if (status != ApprovalLineStatus.CURRENT) {
+            throw new IllegalStateException("지금 차례인 결재 칸만 반려할 수 있습니다.");
+        }
+        boolean withoutReason = process.opinion() == null;
+        if (withoutReason) {
+            throw new IllegalArgumentException("반려하려면 사유가 있어야 합니다.");
+        }
+        return new ApprovalLineStep(this, ApprovalLineStatus.REJECTED, arrivedAt, process);
+    }
+
+    ApprovalLineStep stop() {
+        boolean unfinished = status == ApprovalLineStatus.WAITING || status == ApprovalLineStatus.CURRENT;
+        if (!unfinished) {
+            throw new IllegalStateException("끝난 결재 칸은 중단할 수 없습니다.");
+        }
+        return new ApprovalLineStep(this, ApprovalLineStatus.STOPPED, arrivedAt, null);
     }
 
     ApprovalLineStep arrive(LocalDateTime arrivedAt) {

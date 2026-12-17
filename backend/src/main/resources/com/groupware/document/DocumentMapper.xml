@@ -7,13 +7,16 @@
     <resultMap id="documentRow" type="com.groupware.document.persistence.DocumentRow">
         <constructor>
             <idArg column="document_id" name="documentId" javaType="_long"/>
-            <arg column="document_status" name="documentStatus" javaType="com.groupware.document.domain.DocumentStatus"/>
+            <arg column="document_status" name="documentStatus"
+                 javaType="com.groupware.document.domain.DocumentStatus"/>
             <arg column="form_version_id" name="formVersionId" javaType="_long"/>
             <arg column="title" name="title" javaType="string"/>
             <arg column="drafter_employee_id" name="drafterEmployeeId" javaType="_long"/>
             <arg column="disclosure_scope_type" name="disclosureScopeType" javaType="string"/>
-            <arg column="urgent" name="urgent" javaType="_boolean" typeHandler="com.groupware.common.YesNoBooleanTypeHandler"/>
-            <arg column="working_content" name="body" javaType="string" typeHandler="com.groupware.document.persistence.WorkingContentTypeHandler"/>
+            <arg column="urgent" name="urgent" javaType="_boolean"
+                 typeHandler="com.groupware.common.YesNoBooleanTypeHandler"/>
+            <arg column="working_content" name="body" javaType="string"
+                 typeHandler="com.groupware.document.persistence.WorkingContentTypeHandler"/>
             <arg column="working_saved_at" name="workingSavedAt" javaType="java.time.LocalDateTime"/>
             <arg column="version" name="version" javaType="_int"/>
             <arg column="submission_round" name="submissionRound" javaType="java.lang.Integer"/>
@@ -70,15 +73,15 @@
         d.draft_department_id,
         d.managing_department_id,
         d.last_submitted_at
-        FROM   document AS d
-        WHERE  d.document_id = #{documentId}
+        FROM document AS d
+        WHERE d.document_id = #{documentId}
         FOR UPDATE
     </select>
 
     <select id="findManagingDepartmentId" resultType="long">
         SELECT d.managing_department_id
-        FROM   document AS d
-        WHERE  d.document_id = #{documentId}
+        FROM document AS d
+        WHERE d.document_id = #{documentId}
     </select>
 
     <select id="findByIdAndDrafter" resultMap="documentRow">
@@ -103,21 +106,21 @@
 
     <update id="updateDraft">
         UPDATE document
-        SET    title = #{title},
+        SET title = #{title},
         urgent = #{urgent, typeHandler=com.groupware.common.YesNoBooleanTypeHandler},
         working_content = #{body, typeHandler=com.groupware.document.persistence.WorkingContentTypeHandler},
         working_saved_at = #{workingSavedAt},
         updated_at = #{updatedAt},
         updated_by = #{updatedBy},
         version = version + 1
-        WHERE  document_id = #{documentId}
-        AND    document_status = 'DRAFT'
-        AND    version = #{version}
+        WHERE document_id = #{documentId}
+        AND document_status = 'DRAFT'
+        AND version = #{version}
     </update>
 
     <update id="updateSubmission">
         UPDATE document AS d
-        SET    d.document_status = #{status},
+        SET d.document_status = #{status},
         d.form_version_id = #{formVersionId},
         d.disclosure_scope_type = #{disclosureScopeType},
         d.submission_round = #{submissionRound},
@@ -129,21 +132,37 @@
         d.updated_at = #{updatedAt},
         d.updated_by = #{updatedBy},
         d.version = d.version + 1
-        WHERE  d.document_id = #{documentId}
-        AND    d.document_status = 'DRAFT'
-        AND    d.version = #{version}
+        WHERE d.document_id = #{documentId}
+        AND d.document_status = 'DRAFT'
+        AND d.version = #{version}
     </update>
 
     <update id="updateCompletion">
         UPDATE document AS d
-        SET    d.document_status = #{status},
+        SET d.document_status = #{status},
         d.document_no = #{documentNo},
         d.completed_at = #{completedAt},
         d.updated_at = #{updatedAt},
         d.updated_by = #{updatedBy},
         d.version = d.version + 1
-        WHERE  d.document_id = #{documentId}
-        AND    d.document_status = 'IN_PROGRESS'
-        AND    d.version = #{version}
+        WHERE d.document_id = #{documentId}
+        AND d.document_status = 'IN_PROGRESS'
+        AND d.version = #{version}
+    </update>
+
+    <update id="updateRejection">
+        UPDATE document AS d
+        JOIN document_version AS dv
+        ON d.document_id = dv.document_id
+        AND d.submission_round = dv.submission_round
+        SET d.document_status = #{status},
+        d.working_content = dv.content,
+        d.working_saved_at = #{workingSavedAt},
+        d.updated_at = #{updatedAt},
+        d.updated_by = #{updatedBy},
+        d.version = d.version + 1
+        WHERE d.document_id = #{documentId}
+        AND d.document_status = 'IN_PROGRESS'
+        AND d.version = #{version}
     </update>
 </mapper>

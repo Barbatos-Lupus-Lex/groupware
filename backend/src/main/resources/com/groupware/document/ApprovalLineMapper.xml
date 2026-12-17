@@ -99,4 +99,33 @@
         AND    al.step = #{step}
         AND    al.approval_line_status = 'WAITING'
     </update>
+
+    <update id="updateRejected">
+        UPDATE approval_line AS al
+        SET    al.approval_line_status = 'REJECTED',
+        al.actual_approver_employee_id = #{actualApproverEmployeeId},
+        al.approval_process_type = #{approvalProcessType},
+        al.processed_at = #{processedAt},
+        al.opinion = #{opinion},
+        al.signer_name = #{signerName},
+        al.signer_department_name = #{signerDepartmentName},
+        al.signer_grade_name = #{signerGradeName},
+        al.signer_duty_name = #{signerDutyName},
+        al.updated_at = #{updatedAt},
+        al.updated_by = #{updatedBy}
+        WHERE  al.document_id = #{documentId}
+        AND    al.submission_round = #{submissionRound}
+        AND    al.step = #{step}
+        AND    al.approval_line_status = 'CURRENT'
+    </update>
+
+    <update id="updateStopped">
+        UPDATE approval_line AS al
+        SET    al.approval_line_status = 'STOPPED',
+        al.updated_at = #{updatedAt},
+        al.updated_by = #{updatedBy}
+        WHERE  al.document_id = #{documentId}
+        AND    al.submission_round = #{submissionRound}
+        AND    al.approval_line_status = 'WAITING'
+    </update>
 </mapper>

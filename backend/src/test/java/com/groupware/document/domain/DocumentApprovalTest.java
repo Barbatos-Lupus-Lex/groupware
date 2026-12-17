@@ -26,6 +26,8 @@ public class DocumentApprovalTest {
     private static final LocalDateTime SUBMITTED_AT = LocalDateTime.of(2026, 12, 15, 9, 30);
     private static final LocalDateTime FIRST_APPROVED_AT = LocalDateTime.of(2026, 12, 15, 10, 0);
     private static final LocalDateTime APPROVED_AT = LocalDateTime.of(2026, 12, 16, 14, 0);
+    private static final LocalDateTime REJECTED_AT = LocalDateTime.of(2026, 12, 16, 15, 0);
+    private static final String REJECTION_REASON = "예산 근거를 붙여 주세요";
     private static final ApproverSignature LEE_SIGNATURE = new ApproverSignature("이실장", "경영지원실", "이사", "실장");
     private static final ApproverSignature PARK_SIGNATURE = new ApproverSignature("박부장", "경영지원실", "부장", null);
 
@@ -242,6 +244,77 @@ public class DocumentApprovalTest {
 
         assertThatThrownBy(() -> document.complete(finalApproval, new DocumentNumber("인사팀", 2026, 42)))
                 .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    @DisplayName("지금 차례인 이실장이 사유를 적어 반려하면 이실장 칸은 반려, 기다리던 정본부장 칸은 중단, 문서는 반려(REJECTED)가 되고, 이력은 2칸의 반려이며 작업본 저장 시각은 반려 시각이다.")
+    void approverRejectsAndWaitingStepsStop() {
+        Document document = inProgressDocument(1, steps(LEE_SEAT));
+
+        ApprovalProcessType processType = document.checkApprovableBy(LEE_OFFICE_HEAD_ID, 1, List.of());
+        ApprovalProcess process = new ApprovalProcess(LEE_OFFICE_HEAD_ID, processType, REJECTED_AT,
+                REJECTION_REASON, LEE_SIGNATURE);
+        RejectionResult result = document.reject(process, SESSION_LOGIN_HISTORY_ID);
+
+        assertThat(result.rejectedStep().getStep()).isEqualTo(2);
+        assertThat(result.rejectedStep().getStatus()).isEqualTo(ApprovalLineStatus.REJECTED);
+        assertThat(result.rejectedStep().getProcess()).isEqualTo(process);
+        assertThat(result.stoppedSteps()).hasSize(1);
+        assertThat(result.stoppedSteps().getFirst().getStep()).isEqualTo(3);
+        assertThat(result.stoppedSteps().getFirst().getStatus()).isEqualTo(ApprovalLineStatus.STOPPED);
+        assertThat(result.stoppedSteps().getFirst().getProcess()).isNull();
+        assertThat(result.history()).isEqualTo(new ApprovalHistory(
+                DocumentEventType.REJECTED, 2, LEE_OFFICE_HEAD_ID, SESSION_LOGIN_HISTORY_ID));
+        assertThat(document.getStatus()).isEqualTo(DocumentStatus.REJECTED);
+        assertThat(document.getWorkingSavedAt()).isEqualTo(REJECTED_AT);
+    }
+
+    @Test
+    @DisplayName("마지막 칸인 정본부장이 반려하면 중단할 칸이 없고, 이력은 3칸의 반려다.")
+    void lastApproverRejectsWithNoStepToStop() {
+        Document document = inProgressDocument(1, lastStepIsCurrent());
+        ApprovalProcess process = new ApprovalProcess(JUNG_DIVISION_HEAD_ID, ApprovalProcessType.SELF, REJECTED_AT,
+                REJECTION_REASON, new ApproverSignature("정본부장", "경영본부", "전무", "본부장"));
+
+        RejectionResult result = document.reject(process, SESSION_LOGIN_HISTORY_ID);
+
+        assertThat(result.rejectedStep().getStep()).isEqualTo(3);
+        assertThat(result.stoppedSteps()).isEmpty();
+        assertThat(result.history()).isEqualTo(new ApprovalHistory(
+                DocumentEventType.REJECTED, 3, JUNG_DIVISION_HEAD_ID, SESSION_LOGIN_HISTORY_ID));
+        assertThat(document.getStatus()).isEqualTo(DocumentStatus.REJECTED);
+    }
+
+    @Test
+    @DisplayName("이실장의 대결자 박부장이 반려하면 대결(PROXY)이고, 칸의 결재자는 이실장 그대로이며 이력의 행위자는 박부장이다.")
+    void proxyRejectsForApprover() {
+        Document document = inProgressDocument(1, steps(LEE_SEAT));
+
+        ApprovalProcessType processType = document.checkApprovableBy(PARK_PROXY_ID, 1, List.of(PARK_PROXY_ID));
+        ApprovalProcess process = new ApprovalProcess(PARK_PROXY_ID, processType, REJECTED_AT, REJECTION_REASON,
+                PARK_SIGNATURE);
+        RejectionResult result = document.reject(process, SESSION_LOGIN_HISTORY_ID);
+
+        assertThat(processType).isEqualTo(ApprovalProcessType.PROXY);
+        assertThat(result.rejectedStep().getApproverEmployeeId()).isEqualTo(LEE_OFFICE_HEAD_ID);
+        assertThat(result.rejectedStep().getProcess()).isEqualTo(process);
+        assertThat(result.history().businessActorEmployeeId()).isEqualTo(PARK_PROXY_ID);
+    }
+
+    @Test
+    @DisplayName("결재 중이 아닌 문서에 반려를 부르면 DOCUMENT_NOT_IN_PROGRESS로 거절하고, 문서 상태는 그대로다.")
+    void rejectOnNotInProgressDocumentIsRefused() {
+        Document document = Document.restoreWithCurrentRoundSteps(7L, DocumentStatus.COMPLETED, 1L, "출장 신청",
+                DRAFTER_ID, "DEPARTMENT", false, null, null, 6, 1, DEPARTMENT_ID, DEPARTMENT_ID, SUBMITTED_AT,
+                new ApprovalLineSteps(List.of()));
+        ApprovalProcess process = new ApprovalProcess(LEE_OFFICE_HEAD_ID, ApprovalProcessType.SELF, REJECTED_AT,
+                REJECTION_REASON, LEE_SIGNATURE);
+
+        assertThatThrownBy(() -> document.reject(process, SESSION_LOGIN_HISTORY_ID))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.DOCUMENT_NOT_IN_PROGRESS);
+        assertThat(document.getStatus()).isEqualTo(DocumentStatus.COMPLETED);
     }
 
     private ApprovalProcess jungProcess(LocalDateTime approvedAt) {

@@ -206,6 +206,14 @@ public class Document {
         return currentRoundSteps.approveCurrent(process, sessionLoginHistoryId);
     }
 
+    public RejectionResult reject(ApprovalProcess process, long sessionLoginHistoryId) {
+        checkInProgress();
+        RejectionResult result = currentRoundSteps.rejectCurrent(process, sessionLoginHistoryId);
+        this.status = DocumentStatus.REJECTED;
+        this.workingSavedAt = process.processedAt();
+        return result;
+    }
+
     public void complete(FinalApproval finalApproval, DocumentNumber documentNumber) {
         Objects.requireNonNull(finalApproval, "finalApproval");
         Objects.requireNonNull(documentNumber, "documentNumber");

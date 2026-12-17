@@ -68,6 +68,17 @@ public final class ApprovalLineSteps {
                 historyOf(DocumentEventType.APPROVED, currentStep, process, sessionLoginHistoryId));
     }
 
+    RejectionResult rejectCurrent(ApprovalProcess process, long sessionLoginHistoryId) {
+        ApprovalLineStep currentStep = currentStep();
+        ApprovalLineStep rejectedStep = currentStep.reject(process);
+        List<ApprovalLineStep> stoppedSteps = steps.stream()
+                .filter(step -> step.isWaiting())
+                .map(step -> step.stop())
+                .toList();
+        return new RejectionResult(rejectedStep, stoppedSteps,
+                historyOf(DocumentEventType.REJECTED, currentStep, process, sessionLoginHistoryId));
+    }
+
     boolean isCompletedBy(FinalApproval finalApproval) {
         Optional<ApprovalLineStep> currentStep = current();
         if (currentStep.isEmpty()) {
