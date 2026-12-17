@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -27,9 +28,14 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import javax.sql.DataSource;
+import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -60,6 +66,7 @@ public class DocumentApproveControllerTest {
     private final MockMvc mockMvc;
     private final JdbcTemplate jdbcTemplate;
     private final Clock clock;
+    private final DataSource dataSource;
 
     @MockitoSpyBean
     private NumberingService numberingService;
@@ -80,10 +87,11 @@ public class DocumentApproveControllerTest {
     private long proxyAccountId;
 
     @Autowired
-    DocumentApproveControllerTest(MockMvc mockMvc, JdbcTemplate jdbcTemplate, Clock clock) {
+    DocumentApproveControllerTest(MockMvc mockMvc, JdbcTemplate jdbcTemplate, Clock clock, DataSource dataSource) {
         this.mockMvc = mockMvc;
         this.jdbcTemplate = jdbcTemplate;
         this.clock = clock;
+        this.dataSource = dataSource;
     }
 
     @BeforeEach
@@ -289,6 +297,37 @@ public class DocumentApproveControllerTest {
         assertThat(finalApprovedHistoryCount(documentId)).isZero();
     }
 
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @DisplayName("[데이터를 커밋해 남김] 다른 연결이 채번 레코드를 잡고 있으면 마지막 승인은 락 대기 초과로 409와 TRY_AGAIN_LATER를 돌려주고, 문서는 결재 중으로 남는다.")
+    void lockWaitTimeoutOnNumberingReturnsTryAgainLater() throws Exception {
+        long documentId = submittedDocument();
+        approve(teamHeadAccountId, documentId, approveJson(1, null))
+                .andExpect(status().isOk());
+        int periodYear = LocalDate.now(clock).getYear();
+
+        MvcResult result;
+        try (Connection holder = dataSource.getConnection()) {
+            holder.setAutoCommit(false);
+            try {
+                lockNumbering(holder, team.id(), periodYear);
+                result = approve(officeHeadAccountId, documentId, approveJson(1, null))
+                        .andExpect(status().isConflict())
+                        .andExpect(jsonPath("$.code").value("TRY_AGAIN_LATER"))
+                        .andReturn();
+            } finally {
+                holder.rollback();
+            }
+        }
+
+        assertThat(result.getResolvedException()).isInstanceOf(PessimisticLockingFailureException.class);
+        assertThat(jdbcTemplate.queryForObject("SELECT document_status FROM document WHERE document_id = ?",
+                String.class, documentId)).isEqualTo("IN_PROGRESS");
+        assertThat(line(documentId, 2).get("approval_line_status")).isEqualTo("CURRENT");
+        assertThat(finalApprovedHistoryCount(documentId)).isZero();
+        assertThat(nextNumberOf(team.id(), periodYear)).isEqualTo(1);
+    }
+
     private long submittedDocument() throws Exception {
         return submittedDocument(drafterAccountId, formId);
     }
@@ -346,6 +385,28 @@ public class DocumentApproveControllerTest {
                 SELECT COUNT(*) FROM document_history
                 WHERE  document_id = ? AND document_event_type = 'FINAL_APPROVED'
                 """, Integer.class, documentId));
+    }
+
+    private void lockNumbering(Connection holder, long scopeId, int periodYear) throws SQLException {
+        try (PreparedStatement statement = holder.prepareStatement("""
+                SELECT next_number
+                FROM   numbering
+                WHERE  numbering_type = 'DOCUMENT_REGISTRATION' AND scope_id = ? AND period_year = ?
+                FOR UPDATE
+                """)) {
+            statement.setLong(1, scopeId);
+            statement.setInt(2, periodYear);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                assertThat(resultSet.next()).isTrue();
+            }
+        }
+    }
+
+    private int nextNumberOf(long scopeId, int periodYear) {
+        return Objects.requireNonNull(jdbcTemplate.queryForObject("""
+                SELECT next_number FROM numbering
+                WHERE  numbering_type = 'DOCUMENT_REGISTRATION' AND scope_id = ? AND period_year = ?
+                """, Integer.class, scopeId, periodYear));
     }
 
     private Authentication loggedIn(long accountId) {

@@ -5,6 +5,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.OptionalInt;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -26,6 +28,9 @@ class NumberingServiceTest {
 
     @Autowired
     private NumberingService numberingService;
+
+    @Autowired
+    private NumberingMapper numberingMapper;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -60,6 +65,16 @@ class NumberingServiceTest {
         assertThat(numberingService.takeNext(TALENT_TEAM)).isEmpty();
         assertThat(countOf(TALENT_TEAM)).isZero();
         assertThat(nextNumberOf(HR_TEAM)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("같은 키로 채번 레코드를 두 번 넣으면 두 번째 INSERT는 DuplicateKeyException이다.")
+    void insertingSameKeyTwiceThrowsDuplicateKey() {
+        numberingMapper.insert(new NumberingInsert(HR_TEAM));
+
+        assertThatThrownBy(() -> numberingMapper.insert(new NumberingInsert(HR_TEAM)))
+                .isInstanceOf(DuplicateKeyException.class);
+        assertThat(countOf(HR_TEAM)).isEqualTo(1);
     }
 
     private int nextNumberOf(NumberingKey key) {
