@@ -78,6 +78,25 @@
         FOR UPDATE
     </select>
 
+    <select id="findForView" resultMap="documentRow">
+        SELECT d.document_id,
+        d.document_status,
+        d.form_version_id,
+        d.title,
+        d.drafter_employee_id,
+        d.disclosure_scope_type,
+        d.urgent,
+        d.working_content,
+        d.working_saved_at,
+        d.version,
+        d.submission_round,
+        d.draft_department_id,
+        d.managing_department_id,
+        d.last_submitted_at
+        FROM document AS d
+        WHERE d.document_id = #{documentId}
+    </select>
+
     <select id="findManagingDepartmentId" resultType="long">
         SELECT d.managing_department_id
         FROM document AS d

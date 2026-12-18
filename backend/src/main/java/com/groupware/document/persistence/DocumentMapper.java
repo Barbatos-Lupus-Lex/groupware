@@ -12,6 +12,8 @@ interface DocumentMapper {
 
     Optional<DocumentRow> findById(long documentId);
 
+    Optional<DocumentRow> findForView(long documentId);
+
     Optional<Long> findManagingDepartmentId(long documentId);
 
     Optional<DocumentRow> findByIdAndDrafter(

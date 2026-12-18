@@ -6,6 +6,7 @@ import com.groupware.document.domain.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -17,6 +18,7 @@ public class DocumentRepository {
     private final DocumentVersionMapper documentVersionMapper;
     private final ApprovalLineMapper approvalLineMapper;
     private final DocumentHistoryMapper documentHistoryMapper;
+    private final DocumentViewLogMapper documentViewLogMapper;
 
     public Long save(Document document) {
         documentMapper.insert(document);
@@ -31,6 +33,11 @@ public class DocumentRepository {
 
     public Optional<Document> findForApproval(long documentId) {
         return documentMapper.findById(documentId)
+                .map(row -> toDocumentWithCurrentRoundSteps(row));
+    }
+
+    public Optional<Document> findForView(long documentId) {
+        return documentMapper.findForView(documentId)
                 .map(row -> toDocumentWithCurrentRoundSteps(row));
     }
 
@@ -169,5 +176,13 @@ public class DocumentRepository {
         if (updatedRows != 1) {
             throw new BusinessException(ErrorCode.DOCUMENT_VERSION_CONFLICT);
         }
+    }
+
+    public Optional<LocalDateTime> findLastViewedAt(long documentId, Integer submissionRound, long accountId) {
+        return documentViewLogMapper.findLastViewedAt(documentId, submissionRound, accountId);
+    }
+
+    public void saveViewLog(Document document, DocumentViewLog documentViewLog) {
+        documentViewLogMapper.insert(new DocumentViewLogInsert(document.getDocumentId(), documentViewLog));
     }
 }
