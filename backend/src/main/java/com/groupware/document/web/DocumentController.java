@@ -16,6 +16,7 @@ class DocumentController {
     private final DocumentSubmitService documentSubmitService;
     private final DocumentApproveService documentApproveService;
     private final DocumentRejectService documentRejectService;
+    private final DocumentViewService documentViewService;
 
     @PostMapping("/api/documents")
     @ResponseStatus(HttpStatus.CREATED)
@@ -24,6 +25,14 @@ class DocumentController {
             @Valid @RequestBody CreateDraftRequest request
     ) {
         return documentDraftService.createDraft(authenticatedAccount.accountId(), request);
+    }
+
+    @GetMapping("/api/documents/{documentId}")
+    DocumentViewResponse view(
+            @AuthenticationPrincipal AuthenticatedAccount authenticatedAccount,
+            @PathVariable long documentId
+    ) {
+        return documentViewService.view(authenticatedAccount.accountId(), documentId);
     }
 
     @PutMapping("/api/documents/{documentId}")
