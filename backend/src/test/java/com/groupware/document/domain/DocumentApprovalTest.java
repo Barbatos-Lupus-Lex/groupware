@@ -317,6 +317,20 @@ public class DocumentApprovalTest {
         assertThat(document.getStatus()).isEqualTo(DocumentStatus.COMPLETED);
     }
 
+    @Test
+    @DisplayName("2칸을 대결로 처리한 박부장이 3칸 정본부장 차례에 다시 누르면, DOCUMENT_NOT_FOUND가 아니라 NOT_APPROVAL_TURN으로 거절한다.")
+    void proxyWhoAlreadyProcessedGetsNotApprovalTurn() {
+        Document document = inProgressDocument(1, new ApprovalLineSteps(List.of(
+                ApprovalLineStep.restore(KIM_SEAT, ApprovalLineStatus.APPROVED, SUBMITTED_AT, KIM_TEAM_HEAD_ID),
+                ApprovalLineStep.restore(LEE_SEAT, ApprovalLineStatus.APPROVED, SUBMITTED_AT, PARK_PROXY_ID),
+                ApprovalLineStep.restore(JUNG_SEAT, ApprovalLineStatus.CURRENT, FIRST_APPROVED_AT))));
+
+        assertThatThrownBy(() -> document.checkApprovableBy(PARK_PROXY_ID, 1, List.of()))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.NOT_APPROVAL_TURN);
+    }
+
     private ApprovalProcess jungProcess(LocalDateTime approvedAt) {
         return new ApprovalProcess(JUNG_DIVISION_HEAD_ID, ApprovalProcessType.SELF, approvedAt, null,
                 new ApproverSignature("정본부장", "경영본부", "전무", "본부장"));

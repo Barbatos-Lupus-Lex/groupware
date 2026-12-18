@@ -15,6 +15,7 @@ record ApprovalLineRow(
         long originalApproverEmployeeId,
         long approverEmployeeId,
         ApproverType approverType,
-        LocalDateTime arrivedAt
+        LocalDateTime arrivedAt,
+        Long actualApproverEmployeeId
 ) {
 }

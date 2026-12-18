@@ -65,6 +65,9 @@ public class DocumentRepositoryTest {
     @Autowired
     private Clock clock;
 
+    @Autowired
+    private ApprovalLineMapper approvalLineMapper;
+
     @Test
     @WithRegularAccount
     @DisplayName("새 임시저장 문서를 저장하면 DRAFT, version 0으로 저장되고 감사 컬럼은 로그인한 계정으로 채워진다.")
@@ -344,6 +347,19 @@ public class DocumentRepositoryTest {
 
     @Test
     @WithRegularAccount
+    @DisplayName("승인을 저장한 뒤 결재 칸을 읽으면 처리한 칸에는 실제 처리자가, 다음 칸에는 빈 값이 들어 있다.")
+    void readsActualApproverOfProcessedStep() {
+        Document document = documentRepository.findForApproval(documentWithTwoSteps().getDocumentId()).orElseThrow();
+        documentRepository.saveApproval(document, approve(document, LocalDateTime.now(clock)));
+
+        List<ApprovalLineRow> rows = approvalLineMapper.findByRound(document.getDocumentId(), 1);
+
+        assertThat(rows.get(0).actualApproverEmployeeId()).isEqualTo(document.getDrafterEmployeeId());
+        assertThat(rows.get(1).actualApproverEmployeeId()).isNull();
+    }
+
+    @Test
+    @WithRegularAccount
     @DisplayName("마지막 칸의 승인을 저장하면 그 칸이 처리 정보와 서명이 채워진 APPROVED가 되고, 완료 이력은 아직 남지 않는다.")
     void savesApprovedLastStep() {
         Document document = documentRepository.findForApproval(singleStepDocument().getDocumentId()).orElseThrow();
@@ -519,6 +535,62 @@ public class DocumentRepositoryTest {
         assertThat(rejectedHistoryCount(inProgressDocument.getDocumentId())).isZero();
     }
 
+    @Test
+    @WithRegularAccount
+    @DisplayName("문서 보기용으로 읽으면 승인용과 같은 문서와 이번 회차의 지금 칸 결재자를 알고, 없는 문서는 빈 값이다.")
+    void findsDocumentForView() {
+        Document submitted = documentWithTwoSteps();
+
+        Document found = documentRepository.findForView(submitted.getDocumentId()).orElseThrow();
+
+        assertThat(found.getStatus()).isEqualTo(DocumentStatus.IN_PROGRESS);
+        assertThat(found.getSubmissionRound()).isEqualTo(1);
+        assertThat(found.currentApproverEmployeeId()).isEqualTo(Optional.of(submitted.getDrafterEmployeeId()));
+        assertThat(documentRepository.findForView(Long.MAX_VALUE)).isEmpty();
+    }
+
+    @Test
+    @WithRegularAccount
+    @DisplayName("열람 기록을 저장하면 일반 경로(NORMAL)의 열람(VIEW)으로 근거와 회차가 남고, 기록한 계정은 로그인한 계정이다.")
+    void savesViewLog() {
+        Document document = singleStepDocument();
+
+        documentRepository.saveViewLog(document, new DocumentViewLog(1, AccessBasisType.DRAFTER));
+
+        Map<String, Object> saved = jdbcTemplate.queryForMap("""
+                SELECT submission_round, view_route_type, view_action_type, access_basis_type,
+                       role_activation_id, created_by
+                FROM   document_view_log
+                WHERE  document_id = ?
+                """, document.getDocumentId());
+        assertThat(saved.get("submission_round")).isEqualTo(1);
+        assertThat(saved.get("view_route_type")).isEqualTo("NORMAL");
+        assertThat(saved.get("view_action_type")).isEqualTo("VIEW");
+        assertThat(saved.get("access_basis_type")).isEqualTo("DRAFTER");
+        assertThat(saved.get("role_activation_id")).isNull();
+        assertThat(saved.get("created_by")).isEqualTo(currentAccountProvider.currentAccountId());
+    }
+
+    @Test
+    @WithRegularAccount
+    @DisplayName("마지막 열람 시각은 같은 계정·문서·회차 기록 중 가장 최근 것이고, 다른 계정의 더 늦은 기록은 보지 않으며, 기록이 없거나 다른 회차로 물으면 빈 값이다.")
+    void findsLastViewedAtOfSameRound() {
+        Document document = singleStepDocument();
+        long accountId = currentAccountProvider.currentAccountId();
+        long otherAccountId = Objects.requireNonNull(jdbcTemplate.queryForObject(
+                "SELECT MIN(account_id) FROM account WHERE account_id <> ?", Long.class, accountId));
+        LocalDateTime earlier = LocalDateTime.of(2026, 12, 18, 9, 0);
+        LocalDateTime later = LocalDateTime.of(2026, 12, 18, 9, 5);
+        LocalDateTime otherAccountLatest = LocalDateTime.of(2026, 12, 18, 9, 10);
+        insertViewLog(document.getDocumentId(), earlier, accountId);
+        insertViewLog(document.getDocumentId(), later, accountId);
+        insertViewLog(document.getDocumentId(), otherAccountLatest, otherAccountId);
+
+        assertThat(documentRepository.findLastViewedAt(document.getDocumentId(), 1, accountId)).contains(later);
+        assertThat(documentRepository.findLastViewedAt(document.getDocumentId(), 2, accountId)).isEmpty();
+        assertThat(documentRepository.findLastViewedAt(document.getDocumentId(), null, accountId)).isEmpty();
+    }
+
     private Document singleStepDocument() {
         Document document = submittedDocument();
         documentRepository.saveSubmission(document);
@@ -643,5 +715,13 @@ public class DocumentRepositoryTest {
                 List.of(),
                 List.of());
         return departments.createApprovalLine(new ApprovalLineDrafter(drafterEmployeeId, null), DepartmentType.TEAM);
+    }
+
+    private void insertViewLog(long documentId, LocalDateTime viewedAt, long accountId) {
+        jdbcTemplate.update("""
+                INSERT INTO document_view_log (document_id, submission_round, view_route_type, view_action_type,
+                                               access_basis_type, created_at, created_by)
+                VALUES (?, 1, 'NORMAL', 'VIEW', 'DRAFTER', ?, ?)
+                """, documentId, viewedAt, accountId);
     }
 }

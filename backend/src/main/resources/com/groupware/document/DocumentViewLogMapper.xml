@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.groupware.document.persistence.DocumentViewLogMapper">
+
+    <insert id="insert">
+        INSERT INTO document_view_log (
+        document_id,
+        submission_round,
+        view_route_type,
+        view_action_type,
+        access_basis_type,
+        created_at,
+        created_by
+        ) VALUES (
+        #{documentId},
+        #{submissionRound},
+        'NORMAL',
+        'VIEW',
+        #{accessBasisType},
+        #{createdAt},
+        #{createdBy}
+        )
+    </insert>
+
+    <select id="findLastViewedAt" resultType="java.time.LocalDateTime">
+        SELECT MAX(dvl.created_at)
+        FROM   document_view_log AS dvl
+        WHERE  dvl.document_id = #{documentId}
+        AND    dvl.submission_round = #{submissionRound}
+        AND    dvl.created_by = #{accountId}
+        AND    dvl.view_route_type = 'NORMAL'
+        AND    dvl.view_action_type = 'VIEW'
+    </select>
+</mapper>
