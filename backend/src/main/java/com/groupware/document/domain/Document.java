@@ -201,6 +201,27 @@ public class Document {
         return currentRoundSteps.processTypeFor(employeeId, proxyEmployeeIds, drafterEmployeeId);
     }
 
+    public DocumentViewer checkViewableBy(long employeeId, List<Long> proxyEmployeeIds) {
+        AccessBasisType accessBasis = accessBasisOf(employeeId, proxyEmployeeIds)
+                .orElseThrow(() -> new BusinessException(ErrorCode.DOCUMENT_NOT_FOUND));
+        return new DocumentViewer(accessBasis, availabilityFor(employeeId, proxyEmployeeIds));
+    }
+
+    public Optional<DocumentViewLog> recordView(DocumentViewer viewer, Optional<LocalDateTime> lastViewedAt,
+                                                LocalDateTime viewedAt) {
+        if (submissionRound == null) {
+            return Optional.empty();
+        }
+        LocalDateTime windowStart = viewedAt.minus(DocumentViewLog.REOPEN_WINDOW);
+        boolean reopenedWithinWindow = lastViewedAt
+                .filter(lastViewed -> lastViewed.isAfter(windowStart))
+                .isPresent();
+        if (reopenedWithinWindow) {
+            return Optional.empty();
+        }
+        return Optional.of(new DocumentViewLog(submissionRound, viewer.accessBasis()));
+    }
+
     public ApprovalOutcome approve(ApprovalProcess process, long sessionLoginHistoryId) {
         checkInProgress();
         return currentRoundSteps.approveCurrent(process, sessionLoginHistoryId);
@@ -229,11 +250,28 @@ public class Document {
         this.completedAt = approvedAt;
     }
 
+    private Optional<AccessBasisType> accessBasisOf(long employeeId, List<Long> proxyEmployeeIds) {
+        if (drafterEmployeeId == employeeId) {
+            return Optional.of(AccessBasisType.DRAFTER);
+        }
+        if (currentRoundSteps.approverIncludes(employeeId) || currentRoundSteps.processorIncludes(employeeId)) {
+            return Optional.of(AccessBasisType.APPROVAL_LINE);
+        }
+        if (proxyEmployeeIds.contains(employeeId)) {
+            return Optional.of(AccessBasisType.PROXY);
+        }
+        return Optional.empty();
+    }
+
     private boolean isRelatedTo(long employeeId, List<Long> proxyEmployeeIds) {
-        return drafterEmployeeId == employeeId
-                || currentRoundSteps.approverIncludes(employeeId)
-                || currentRoundSteps.processorIncludes(employeeId)
-                || proxyEmployeeIds.contains(employeeId);
+        return accessBasisOf(employeeId, proxyEmployeeIds).isPresent();
+    }
+
+    private ApprovalAvailability availabilityFor(long employeeId, List<Long> proxyEmployeeIds) {
+        if (status != DocumentStatus.IN_PROGRESS) {
+            return ApprovalAvailability.NONE;
+        }
+        return currentRoundSteps.availabilityFor(employeeId, proxyEmployeeIds, drafterEmployeeId);
     }
 
     private void checkInProgress() {
