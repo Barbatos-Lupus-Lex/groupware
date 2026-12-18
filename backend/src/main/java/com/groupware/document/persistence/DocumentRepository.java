@@ -70,7 +70,8 @@ public class DocumentRepository {
     private ApprovalLineStep toApprovalLineStep(ApprovalLineRow row) {
         ApprovalStep approvalStep = new ApprovalStep(row.step(), row.stepDepartmentName(), row.stepDepartmentType(),
                 row.stepDutyName(), row.originalApproverEmployeeId(), row.approverEmployeeId(), row.approverType());
-        return ApprovalLineStep.restore(approvalStep, row.approvalLineStatus(), row.arrivedAt());
+        return ApprovalLineStep.restore(approvalStep, row.approvalLineStatus(), row.arrivedAt(),
+                row.actualApproverEmployeeId());
     }
 
     public int updateDraft(Document document) {

@@ -65,6 +65,9 @@ public class DocumentRepositoryTest {
     @Autowired
     private Clock clock;
 
+    @Autowired
+    private ApprovalLineMapper approvalLineMapper;
+
     @Test
     @WithRegularAccount
     @DisplayName("새 임시저장 문서를 저장하면 DRAFT, version 0으로 저장되고 감사 컬럼은 로그인한 계정으로 채워진다.")
@@ -340,6 +343,19 @@ public class DocumentRepositoryTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.NOT_APPROVAL_TURN);
+    }
+
+    @Test
+    @WithRegularAccount
+    @DisplayName("승인을 저장한 뒤 결재 칸을 읽으면 처리한 칸에는 실제 처리자가, 다음 칸에는 빈 값이 들어 있다.")
+    void readsActualApproverOfProcessedStep() {
+        Document document = documentRepository.findForApproval(documentWithTwoSteps().getDocumentId()).orElseThrow();
+        documentRepository.saveApproval(document, approve(document, LocalDateTime.now(clock)));
+
+        List<ApprovalLineRow> rows = approvalLineMapper.findByRound(document.getDocumentId(), 1);
+
+        assertThat(rows.get(0).actualApproverEmployeeId()).isEqualTo(document.getDrafterEmployeeId());
+        assertThat(rows.get(1).actualApproverEmployeeId()).isNull();
     }
 
     @Test

@@ -14,6 +14,7 @@
             <arg column="approver_employee_id" name="approverEmployeeId" javaType="_long"/>
             <arg column="approver_type" name="approverType" javaType="com.groupware.document.domain.ApproverType"/>
             <arg column="arrived_at" name="arrivedAt" javaType="java.time.LocalDateTime"/>
+            <arg column="actual_approver_employee_id" name="actualApproverEmployeeId" javaType="java.lang.Long"/>
         </constructor>
     </resultMap>
 
@@ -62,7 +63,8 @@
         al.original_approver_employee_id,
         al.approver_employee_id,
         al.approver_type,
-        al.arrived_at
+        al.arrived_at,
+        al.actual_approver_employee_id
         FROM   approval_line AS al
         WHERE  al.document_id = #{documentId}
         AND    al.submission_round = #{submissionRound}

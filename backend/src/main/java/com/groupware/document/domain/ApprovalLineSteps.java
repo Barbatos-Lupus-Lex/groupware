@@ -27,6 +27,11 @@ public final class ApprovalLineSteps {
                 .anyMatch(step -> step.isHeldBy(employeeId));
     }
 
+    boolean processorIncludes(long employeeId) {
+        return steps.stream()
+                .anyMatch(step -> step.isProcessedBy(employeeId));
+    }
+
     Optional<Long> currentApproverEmployeeId() {
         return current().map(step -> step.getApproverEmployeeId());
     }

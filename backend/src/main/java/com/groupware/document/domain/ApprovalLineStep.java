@@ -19,8 +19,10 @@ public class ApprovalLineStep {
     private final ApprovalLineStatus status;
     private final LocalDateTime arrivedAt;
     private final ApprovalProcess process;
+    private final Long actualApproverEmployeeId;
 
-    private ApprovalLineStep(ApprovalStep approvalStep, ApprovalLineStatus status, LocalDateTime arrivedAt) {
+    private ApprovalLineStep(ApprovalStep approvalStep, ApprovalLineStatus status, LocalDateTime arrivedAt,
+                             Long actualApproverEmployeeId) {
         this.step = approvalStep.step();
         this.stepDepartmentName = approvalStep.stepDepartmentName();
         this.stepDepartmentType = approvalStep.stepDepartmentType();
@@ -31,6 +33,7 @@ public class ApprovalLineStep {
         this.status = status;
         this.arrivedAt = arrivedAt;
         this.process = null;
+        this.actualApproverEmployeeId = actualApproverEmployeeId;
     }
 
     private ApprovalLineStep(ApprovalLineStep source, ApprovalLineStatus status, LocalDateTime arrivedAt,
@@ -45,21 +48,31 @@ public class ApprovalLineStep {
         this.status = status;
         this.arrivedAt = arrivedAt;
         this.process = process;
+        if (process == null) {
+            this.actualApproverEmployeeId = source.actualApproverEmployeeId;
+        } else {
+            this.actualApproverEmployeeId = process.actualApproverEmployeeId();
+        }
     }
 
     static ApprovalLineStep current(ApprovalStep approvalStep, LocalDateTime arrivedAt) {
         Objects.requireNonNull(arrivedAt, "arrivedAt");
-        return new ApprovalLineStep(approvalStep, ApprovalLineStatus.CURRENT, arrivedAt);
+        return new ApprovalLineStep(approvalStep, ApprovalLineStatus.CURRENT, arrivedAt, null);
     }
 
     static ApprovalLineStep waiting(ApprovalStep approvalStep) {
-        return new ApprovalLineStep(approvalStep, ApprovalLineStatus.WAITING, null);
+        return new ApprovalLineStep(approvalStep, ApprovalLineStatus.WAITING, null, null);
     }
 
     public static ApprovalLineStep restore(ApprovalStep approvalStep, ApprovalLineStatus status,
                                            LocalDateTime arrivedAt) {
+        return restore(approvalStep, status, arrivedAt, null);
+    }
+
+    public static ApprovalLineStep restore(ApprovalStep approvalStep, ApprovalLineStatus status,
+                                           LocalDateTime arrivedAt, Long actualApproverEmployeeId) {
         Objects.requireNonNull(status, "status");
-        return new ApprovalLineStep(approvalStep, status, arrivedAt);
+        return new ApprovalLineStep(approvalStep, status, arrivedAt, actualApproverEmployeeId);
     }
 
     boolean isCurrent() {
@@ -72,6 +85,10 @@ public class ApprovalLineStep {
 
     boolean isHeldBy(long employeeId) {
         return approverEmployeeId == employeeId;
+    }
+
+    boolean isProcessedBy(long employeeId) {
+        return actualApproverEmployeeId != null && actualApproverEmployeeId == employeeId;
     }
 
     ApprovalLineStep approve(ApprovalProcess process) {

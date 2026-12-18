@@ -135,6 +135,20 @@ public class ApprovalLineStepsTest {
                 .isEqualTo(ApprovalAvailability.NONE);
     }
 
+    @Test
+    @DisplayName("박부장이 대결로 승인한 칸은 실제 처리자로 박부장을 기억하고, 칸의 결재자는 이실장 그대로다.")
+    void approvedStepRemembersActualApprover() {
+        ApprovalLineStep current = ApprovalLineStep.restore(SECOND_SEAT, ApprovalLineStatus.CURRENT, ARRIVED_AT);
+        ApprovalProcess parkProcess = new ApprovalProcess(PARK_PROXY_ID, ApprovalProcessType.PROXY, ARRIVED_AT, null,
+                new ApproverSignature("박부장", "경영지원실", "부장", null));
+
+        ApprovalLineStep approved = current.approve(parkProcess);
+
+        assertThat(approved.isProcessedBy(PARK_PROXY_ID)).isTrue();
+        assertThat(approved.isHeldBy(PARK_PROXY_ID)).isFalse();
+        assertThat(approved.isHeldBy(LEE_OFFICE_HEAD_ID)).isTrue();
+    }
+
     private ApprovalLineSteps leeOfficeHeadTurn() {
         return new ApprovalLineSteps(List.of(
                 ApprovalLineStep.restore(FIRST_SEAT, ApprovalLineStatus.APPROVED, ARRIVED_AT),

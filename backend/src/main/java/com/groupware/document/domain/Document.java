@@ -232,6 +232,7 @@ public class Document {
     private boolean isRelatedTo(long employeeId, List<Long> proxyEmployeeIds) {
         return drafterEmployeeId == employeeId
                 || currentRoundSteps.approverIncludes(employeeId)
+                || currentRoundSteps.processorIncludes(employeeId)
                 || proxyEmployeeIds.contains(employeeId);
     }
 
