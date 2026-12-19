@@ -2,6 +2,9 @@ package com.groupware.document.domain;
 
 import com.groupware.common.BusinessException;
 import com.groupware.common.ErrorCode;
+import com.groupware.document.domain.code.DocumentStatus;
+import com.groupware.document.domain.history.DocumentEventType;
+import com.groupware.document.domain.history.DocumentHistory;
 import com.groupware.form.ApprovalRule;
 import com.groupware.form.CurrentFormVersion;
 import com.groupware.form.RuleConditionType;

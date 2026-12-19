@@ -1,9 +1,9 @@
 package com.groupware.document.persistence;
 
 import com.groupware.document.domain.ApprovalLineStep;
-import com.groupware.document.domain.ApprovalProcess;
-import com.groupware.document.domain.ApprovalProcessType;
-import com.groupware.document.domain.ApproverSignature;
+import com.groupware.document.domain.process.ApprovalProcess;
+import com.groupware.document.domain.code.ApprovalProcessType;
+import com.groupware.document.domain.value.ApproverSignature;
 import lombok.Getter;
 
 import java.time.LocalDateTime;

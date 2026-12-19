@@ -3,6 +3,11 @@ package com.groupware.document.persistence;
 import com.groupware.common.BusinessException;
 import com.groupware.common.ErrorCode;
 import com.groupware.document.domain.*;
+import com.groupware.document.domain.code.DocumentStatus;
+import com.groupware.document.domain.process.ApprovalResult;
+import com.groupware.document.domain.process.FinalApproval;
+import com.groupware.document.domain.process.RejectionResult;
+import com.groupware.document.domain.process.WithdrawalResult;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 

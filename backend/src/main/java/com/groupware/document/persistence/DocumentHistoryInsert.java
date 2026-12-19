@@ -1,8 +1,8 @@
 package com.groupware.document.persistence;
 
-import com.groupware.document.domain.ApprovalHistory;
-import com.groupware.document.domain.DocumentEventType;
-import com.groupware.document.domain.DocumentHistory;
+import com.groupware.document.domain.history.ApprovalHistory;
+import com.groupware.document.domain.history.DocumentEventType;
+import com.groupware.document.domain.history.DocumentHistory;
 import lombok.Getter;
 
 import java.time.LocalDateTime;

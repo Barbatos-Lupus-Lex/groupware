@@ -8,7 +8,7 @@
         <constructor>
             <idArg column="document_id" name="documentId" javaType="_long"/>
             <arg column="document_status" name="documentStatus"
-                 javaType="com.groupware.document.domain.DocumentStatus"/>
+                 javaType="com.groupware.document.domain.code.DocumentStatus"/>
             <arg column="form_version_id" name="formVersionId" javaType="_long"/>
             <arg column="title" name="title" javaType="string"/>
             <arg column="drafter_employee_id" name="drafterEmployeeId" javaType="_long"/>

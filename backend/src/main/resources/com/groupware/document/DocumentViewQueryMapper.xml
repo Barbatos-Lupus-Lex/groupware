@@ -2,13 +2,13 @@
 <!DOCTYPE mapper
         PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.groupware.document.service.DocumentViewQueryMapper">
-    <resultMap id="documentViewHeader" type="com.groupware.document.service.DocumentViewHeader">
+<mapper namespace="com.groupware.document.service.view.DocumentViewQueryMapper">
+    <resultMap id="documentViewHeader" type="com.groupware.document.service.view.DocumentViewHeader">
         <constructor>
             <idArg column="document_id" name="documentId" javaType="_long"/>
             <arg column="document_no" name="documentNo" javaType="string"/>
             <arg column="title" name="title" javaType="string"/>
-            <arg column="document_status" name="documentStatus" javaType="com.groupware.document.domain.DocumentStatus"/>
+            <arg column="document_status" name="documentStatus" javaType="com.groupware.document.domain.code.DocumentStatus"/>
             <arg column="form_name" name="formName" javaType="string"/>
             <arg column="urgent" name="urgent" javaType="_boolean" typeHandler="com.groupware.common.YesNoBooleanTypeHandler"/>
             <arg column="submission_round" name="submissionRound" javaType="java.lang.Integer"/>
@@ -22,15 +22,15 @@
         </constructor>
     </resultMap>
 
-    <resultMap id="documentViewApprovalLine" type="com.groupware.document.service.DocumentViewApprovalLine">
+    <resultMap id="documentViewApprovalLine" type="com.groupware.document.service.view.DocumentViewApprovalLine">
         <constructor>
             <idArg column="submission_round" name="submissionRound" javaType="_int"/>
             <idArg column="step" name="step" javaType="_int"/>
             <arg column="step_department_name" name="stepDepartmentName" javaType="string"/>
             <arg column="step_duty_name" name="stepDutyName" javaType="string"/>
-            <arg column="approval_line_status" name="approvalLineStatus" javaType="com.groupware.document.domain.ApprovalLineStatus"/>
+            <arg column="approval_line_status" name="approvalLineStatus" javaType="com.groupware.document.domain.code.ApprovalLineStatus"/>
             <arg column="approver_name" name="approverName" javaType="string"/>
-            <arg column="approval_process_type" name="approvalProcessType" javaType="com.groupware.document.domain.ApprovalProcessType"/>
+            <arg column="approval_process_type" name="approvalProcessType" javaType="com.groupware.document.domain.code.ApprovalProcessType"/>
             <arg column="signer_name" name="signerName" javaType="string"/>
             <arg column="signer_department_name" name="signerDepartmentName" javaType="string"/>
             <arg column="signer_grade_name" name="signerGradeName" javaType="string"/>

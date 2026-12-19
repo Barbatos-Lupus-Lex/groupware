@@ -2,6 +2,11 @@ package com.groupware.document.domain;
 
 import com.groupware.common.BusinessException;
 import com.groupware.common.ErrorCode;
+import com.groupware.document.domain.code.AccessBasisType;
+import com.groupware.document.domain.code.ApprovalLineStatus;
+import com.groupware.document.domain.code.ApproverType;
+import com.groupware.document.domain.code.DocumentStatus;
+import com.groupware.document.domain.process.Withdrawal;
 import com.groupware.organization.DepartmentType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

@@ -1,8 +1,8 @@
 package com.groupware.document.persistence;
 
-import com.groupware.document.domain.ContentHash;
-import com.groupware.document.domain.DocumentVersion;
-import com.groupware.document.domain.DrafterSignature;
+import com.groupware.document.domain.value.ContentHash;
+import com.groupware.document.domain.value.DocumentVersion;
+import com.groupware.document.domain.value.DrafterSignature;
 import lombok.Getter;
 import tools.jackson.databind.json.JsonMapper;
 

@@ -2,6 +2,11 @@ package com.groupware.document.domain;
 
 import com.groupware.common.BusinessException;
 import com.groupware.common.ErrorCode;
+import com.groupware.document.domain.code.ApprovalLineStatus;
+import com.groupware.document.domain.code.ApprovalProcessType;
+import com.groupware.document.domain.history.ApprovalHistory;
+import com.groupware.document.domain.history.DocumentEventType;
+import com.groupware.document.domain.process.*;
 
 import java.util.Comparator;
 import java.util.List;

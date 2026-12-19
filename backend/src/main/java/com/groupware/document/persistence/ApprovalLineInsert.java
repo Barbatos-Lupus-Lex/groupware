@@ -1,8 +1,8 @@
 package com.groupware.document.persistence;
 
-import com.groupware.document.domain.ApprovalLineStatus;
+import com.groupware.document.domain.code.ApprovalLineStatus;
 import com.groupware.document.domain.ApprovalLineStep;
-import com.groupware.document.domain.ApproverType;
+import com.groupware.document.domain.code.ApproverType;
 import com.groupware.organization.DepartmentType;
 import lombok.Getter;
 

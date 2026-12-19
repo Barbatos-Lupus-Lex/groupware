@@ -1,7 +1,7 @@
 package com.groupware.document.persistence;
 
-import com.groupware.document.domain.ApprovalHistory;
-import com.groupware.document.domain.DocumentEventType;
+import com.groupware.document.domain.history.ApprovalHistory;
+import com.groupware.document.domain.history.DocumentEventType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

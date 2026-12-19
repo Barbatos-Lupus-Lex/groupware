@@ -1,7 +1,7 @@
 package com.groupware.document.persistence;
 
 import com.groupware.document.domain.Document;
-import com.groupware.document.domain.DocumentStatus;
+import com.groupware.document.domain.code.DocumentStatus;
 import lombok.Getter;
 
 import java.time.LocalDateTime;

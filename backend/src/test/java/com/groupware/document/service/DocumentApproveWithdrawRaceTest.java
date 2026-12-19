@@ -4,6 +4,17 @@ import com.groupware.account.AuthenticatedAccount;
 import com.groupware.common.BusinessException;
 import com.groupware.common.ErrorCode;
 import com.groupware.document.persistence.DocumentRepository;
+import com.groupware.document.service.approve.ApproveDocumentCommand;
+import com.groupware.document.service.approve.DocumentApproveService;
+import com.groupware.document.service.draft.DocumentDraftService;
+import com.groupware.document.service.draft.DraftCreatedResponse;
+import com.groupware.document.service.draft.DraftRequestFixture;
+import com.groupware.document.service.draft.DraftUpdatedResponse;
+import com.groupware.document.service.submit.DocumentSubmitService;
+import com.groupware.document.service.submit.DocumentSubmittedResponse;
+import com.groupware.document.service.submit.SubmitDocumentCommand;
+import com.groupware.document.service.withdraw.DocumentWithdrawService;
+import com.groupware.document.service.withdraw.WithdrawDocumentCommand;
 import com.groupware.form.FormFixture;
 import com.groupware.form.RuleConditionType;
 import com.groupware.organization.DepartmentType;
@@ -225,7 +236,7 @@ class DocumentApproveWithdrawRaceTest {
         int workingVersion = documentVersion(documentId);
         DraftUpdatedResponse updated = asAccount(drafterAccountId, () -> documentDraftService.updateDraft(
                 drafterAccountId, documentId,
-                new UpdateDraftRequest(DRAFT_TITLE, new WorkingContent("고친 본문입니다."), false, workingVersion)));
+                DraftRequestFixture.updateRequest(DRAFT_TITLE, "고친 본문입니다.", false, workingVersion)));
         DocumentSubmittedResponse resubmitted = asAccount(drafterAccountId, () -> documentSubmitService.submit(
                 new SubmitDocumentCommand(drafterAccountId, LOGIN_HISTORY_ID, documentId, updated.version())));
         assertThat(resubmitted.submissionRound()).isEqualTo(2);
@@ -331,7 +342,7 @@ class DocumentApproveWithdrawRaceTest {
 
     private long submittedDocument(long formId) {
         DraftCreatedResponse created = asAccount(drafterAccountId, () -> documentDraftService.createDraft(
-                drafterAccountId, new CreateDraftRequest(formId, DRAFT_TITLE, new WorkingContent(DRAFT_BODY), false)));
+                drafterAccountId, DraftRequestFixture.createRequest(formId, DRAFT_TITLE, DRAFT_BODY, false)));
         asAccount(drafterAccountId, () -> documentSubmitService.submit(new SubmitDocumentCommand(drafterAccountId,
                 LOGIN_HISTORY_ID, created.documentId(), created.version())));
         return created.documentId();

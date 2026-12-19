@@ -1,6 +1,6 @@
 package com.groupware.document.persistence;
 
-import com.groupware.document.domain.DocumentStatus;
+import com.groupware.document.domain.code.DocumentStatus;
 
 import java.time.LocalDateTime;
 

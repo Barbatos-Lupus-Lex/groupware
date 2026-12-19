@@ -2,6 +2,7 @@ package com.groupware.document.domain;
 
 import com.groupware.common.BusinessException;
 import com.groupware.common.ErrorCode;
+import com.groupware.document.domain.code.ApproverType;
 import com.groupware.organization.ActingEmployee;
 import com.groupware.organization.ChainDepartment;
 import com.groupware.organization.DepartmentType;
