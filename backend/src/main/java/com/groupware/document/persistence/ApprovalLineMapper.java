@@ -21,4 +21,6 @@ interface ApprovalLineMapper {
     int updateRejected(ApprovalLineProcessedUpdate approvalLineProcessedUpdate);
 
     int updateStopped(ApprovalLineStoppedUpdate approvalLineStoppedUpdate);
+
+    int updateStoppedForWithdrawal(ApprovalLineStoppedUpdate approvalLineStoppedUpdate);
 }

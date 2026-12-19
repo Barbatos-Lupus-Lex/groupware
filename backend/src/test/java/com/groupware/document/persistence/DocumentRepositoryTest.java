@@ -49,6 +49,7 @@ public class DocumentRepositoryTest {
     private static final long SESSION_LOGIN_HISTORY_ID = 1L;
     private static final String NUMBER_DEPARTMENT_NAME = "완료저장시험부서";
     private static final String REJECTION_REASON = "예산 근거를 붙여 주세요";
+    private static final String WITHDRAWAL_REASON = "첨부 자료를 빠뜨렸습니다";
 
     @Autowired
     private DocumentRepository documentRepository;
@@ -537,6 +538,107 @@ public class DocumentRepositoryTest {
 
     @Test
     @WithRegularAccount
+    @DisplayName("회수를 저장하면 차례 칸과 기다리던 칸이 모두 STOPPED가 되고(도착 시각은 그대로), 칸 차례와 지문이 없고 사유가 있는 회수 이력이 남는다.")
+    void savesWithdrawnSteps() {
+        Document document = documentRepository.findForApproval(documentWithTwoSteps().getDocumentId()).orElseThrow();
+        long drafterEmployeeId = document.getDrafterEmployeeId();
+        LocalDateTime arrivedAt = lineTime("arrived_at", document.getDocumentId(), 1);
+        WithdrawalResult result = withdraw(document, WITHDRAWAL_REASON, LocalDateTime.now(clock));
+
+        documentRepository.saveWithdrawal(document, result);
+
+        List<String> statuses = jdbcTemplate.queryForList("""
+                SELECT approval_line_status FROM approval_line
+                WHERE  document_id = ? AND submission_round = 1
+                ORDER BY step
+                """, String.class, document.getDocumentId());
+        assertThat(statuses).containsExactly("STOPPED", "STOPPED");
+        assertThat(lineTime("arrived_at", document.getDocumentId(), 1)).isEqualTo(arrivedAt);
+
+        Map<String, Object> history = jdbcTemplate.queryForMap("""
+                SELECT step, reason, business_actor_employee_id, session_login_history_id, content_hash
+                FROM   document_history
+                WHERE  document_id = ? AND submission_round = 1 AND document_event_type = 'WITHDRAWN'
+                """, document.getDocumentId());
+        assertThat(history.get("step")).isNull();
+        assertThat(history.get("reason")).isEqualTo(WITHDRAWAL_REASON);
+        assertThat(history.get("business_actor_employee_id")).isEqualTo(drafterEmployeeId);
+        assertThat(history.get("session_login_history_id")).isEqualTo(SESSION_LOGIN_HISTORY_ID);
+        assertThat(history.get("content_hash")).isNull();
+    }
+
+    @Test
+    @WithRegularAccount
+    @DisplayName("회수를 저장하면 문서는 DRAFT가 되고, 이번 회차 확정본의 본문이 작업본으로 복사되며, 작업본 저장 시각은 회수 시각이고 version이 1 오르며, 다시 읽으면 회차가 남은 임시저장으로 되살아난다.")
+    void savesWithdrawnDocumentWithCopiedWorkingContent() {
+        Document document = documentRepository.findForApproval(documentWithTwoSteps().getDocumentId()).orElseThrow();
+        LocalDateTime withdrawnAt = LocalDateTime.now(clock);
+        WithdrawalResult result = withdraw(document, WITHDRAWAL_REASON, withdrawnAt);
+
+        documentRepository.saveWithdrawal(document, result);
+
+        SavedDocument saved = SavedDocument.findById(jdbcTemplate, document.getDocumentId());
+        SavedDocumentVersion version = SavedDocumentVersion.findByDocumentAndRound(jdbcTemplate,
+                document.getDocumentId(), 1);
+        assertThat(saved.documentStatus()).isEqualTo("DRAFT");
+        assertThat(saved.workingContent()).isEqualTo(version.content());
+        assertThat(saved.workingSavedAt()).isEqualTo(withdrawnAt);
+        assertThat(saved.version()).isEqualTo(document.getVersion() + 1);
+        Document reloaded = documentRepository.findById(document.getDocumentId()).orElseThrow();
+        assertThat(reloaded.getStatus()).isEqualTo(DocumentStatus.DRAFT);
+        assertThat(reloaded.getSubmissionRound()).isEqualTo(1);
+        assertThat(reloaded.getBody()).isEqualTo(BODY_WITH_QUOTES);
+    }
+
+    @Test
+    @WithRegularAccount
+    @DisplayName("사유 없이 회수를 저장하면 회수 이력의 사유는 NULL이다.")
+    void savesWithdrawalWithoutReason() {
+        Document document = documentRepository.findForApproval(documentWithTwoSteps().getDocumentId()).orElseThrow();
+        WithdrawalResult result = withdraw(document, null, LocalDateTime.now(clock));
+
+        documentRepository.saveWithdrawal(document, result);
+
+        String reason = jdbcTemplate.queryForObject("""
+                SELECT reason FROM document_history
+                WHERE  document_id = ? AND submission_round = 1 AND document_event_type = 'WITHDRAWN'
+                """, String.class, document.getDocumentId());
+        assertThat(reason).isNull();
+    }
+
+    @Test
+    @WithRegularAccount
+    @DisplayName("회수를 저장하는 사이에 문서 version이 바뀌었으면 DOCUMENT_VERSION_CONFLICT로 거절한다.")
+    void rejectsWithdrawalWhenVersionChanged() {
+        Document document = documentRepository.findForApproval(documentWithTwoSteps().getDocumentId()).orElseThrow();
+        WithdrawalResult result = withdraw(document, null, LocalDateTime.now(clock));
+        jdbcTemplate.update("UPDATE document SET version = version + 1 WHERE document_id = ?", document.getDocumentId());
+
+        assertThatThrownBy(() -> documentRepository.saveWithdrawal(document, result))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.DOCUMENT_VERSION_CONFLICT);
+    }
+
+    @Test
+    @WithRegularAccount
+    @DisplayName("회수하지 않은 문서를 회수로 저장하려 하면 IllegalStateException이 나고, 문서 상태와 이력은 그대로다.")
+    void rejectsSavingDocumentThatIsNotWithdrawn() {
+        Document withdrawnDocument = documentRepository.findForApproval(documentWithTwoSteps().getDocumentId())
+                .orElseThrow();
+        WithdrawalResult result = withdraw(withdrawnDocument, null, LocalDateTime.now(clock));
+        Document inProgressDocument = documentRepository.findForApproval(documentWithTwoSteps().getDocumentId())
+                .orElseThrow();
+
+        assertThatThrownBy(() -> documentRepository.saveWithdrawal(inProgressDocument, result))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(SavedDocument.findById(jdbcTemplate, inProgressDocument.getDocumentId()).documentStatus())
+                .isEqualTo("IN_PROGRESS");
+        assertThat(withdrawnHistoryCount(inProgressDocument.getDocumentId())).isZero();
+    }
+
+    @Test
+    @WithRegularAccount
     @DisplayName("문서 보기용으로 읽으면 승인용과 같은 문서와 이번 회차의 지금 칸 결재자를 알고, 없는 문서는 빈 값이다.")
     void findsDocumentForView() {
         Document submitted = documentWithTwoSteps();
@@ -636,6 +738,11 @@ public class DocumentRepositoryTest {
         return document.reject(process, SESSION_LOGIN_HISTORY_ID);
     }
 
+    private WithdrawalResult withdraw(Document document, String reason, LocalDateTime withdrawnAt) {
+        Withdrawal withdrawal = new Withdrawal(document.getDrafterEmployeeId(), 1, reason, withdrawnAt);
+        return document.withdraw(withdrawal, SESSION_LOGIN_HISTORY_ID);
+    }
+
     private ApprovalProcess approvalProcess(Document document, LocalDateTime approvedAt) {
         long drafterEmployeeId = document.getDrafterEmployeeId();
         ApprovalProcessType processType = document.checkApprovableBy(drafterEmployeeId, 1, List.of());
@@ -654,6 +761,13 @@ public class DocumentRepositoryTest {
         return Objects.requireNonNull(jdbcTemplate.queryForObject("""
                 SELECT COUNT(*) FROM document_history
                 WHERE  document_id = ? AND document_event_type = 'REJECTED'
+                """, Integer.class, documentId));
+    }
+
+    private int withdrawnHistoryCount(long documentId) {
+        return Objects.requireNonNull(jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM document_history
+                WHERE  document_id = ? AND document_event_type = 'WITHDRAWN'
                 """, Integer.class, documentId));
     }
 

@@ -184,4 +184,20 @@
         AND d.document_status = 'IN_PROGRESS'
         AND d.version = #{version}
     </update>
+
+    <update id="updateWithdrawal">
+        UPDATE document AS d
+        JOIN document_version AS dv
+        ON d.document_id = dv.document_id
+        AND d.submission_round = dv.submission_round
+        SET d.document_status = #{status},
+        d.working_content = dv.content,
+        d.working_saved_at = #{workingSavedAt},
+        d.updated_at = #{updatedAt},
+        d.updated_by = #{updatedBy},
+        d.version = d.version + 1
+        WHERE d.document_id = #{documentId}
+        AND d.document_status = 'IN_PROGRESS'
+        AND d.version = #{version}
+    </update>
 </mapper>

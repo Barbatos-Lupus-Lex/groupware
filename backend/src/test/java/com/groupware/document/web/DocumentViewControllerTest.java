@@ -220,6 +220,48 @@ public class DocumentViewControllerTest {
     }
 
     @Test
+    @DisplayName("기안자는 아무도 승인하지 않은 동안 회수할 수 있다(withdrawable true)고 받고, 팀장이 승인한 뒤에는 false를 받으며, 결재자는 늘 false다.")
+    void drafterIsWithdrawableUntilApproval() throws Exception {
+        long documentId = submittedDocument();
+
+        view(drafterAccountId, documentId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.viewer.withdrawable").value(true));
+        view(teamHeadAccountId, documentId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.viewer.withdrawable").value(false));
+
+        approve(teamHeadAccountId, documentId)
+                .andExpect(status().isOk());
+
+        view(drafterAccountId, documentId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.viewer.withdrawable").value(false));
+    }
+
+    @Test
+    @DisplayName("회수된 문서는 기안자가 열면 임시저장(DRAFT)과 확정본 본문, 회수할 수 없음을 받고, 그 회차의 팀장이 열면 404와 DOCUMENT_NOT_FOUND를 받는다.")
+    void withdrawnDocumentIsVisibleOnlyToDrafter() throws Exception {
+        long documentId = submittedDocument();
+        withdraw(drafterAccountId, documentId)
+                .andExpect(status().isOk());
+
+        view(drafterAccountId, documentId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.documentStatus").value("DRAFT"))
+                .andExpect(jsonPath("$.body").value(DRAFT_BODY))
+                .andExpect(jsonPath("$.rounds[0].lines[0].approvalLineStatus").value("STOPPED"))
+                .andExpect(jsonPath("$.viewer.withdrawable").value(false));
+        view(teamHeadAccountId, documentId)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("DOCUMENT_NOT_FOUND"));
+
+        List<Map<String, Object>> logs = viewLogs(documentId);
+        assertThat(logs).hasSize(1);
+        assertThat(logs.getFirst().get("created_by")).isEqualTo(drafterAccountId);
+    }
+
+    @Test
     @DisplayName("관계없는 사원, 사원이 아닌 비상 계정, 없는 문서는 모두 404와 DOCUMENT_NOT_FOUND를 받고 열람 기록은 남지 않는다.")
     void unrelatedOrNonEmployeeOrUnknownDocumentReturnsNotFound() throws Exception {
         long documentId = submittedDocument();
@@ -262,6 +304,22 @@ public class DocumentViewControllerTest {
     private ResultActions view(long accountId, long documentId) throws Exception {
         return mockMvc.perform(get("/api/documents/" + documentId)
                 .with(authentication(loggedIn(accountId))));
+    }
+
+    private ResultActions approve(long accountId, long documentId) throws Exception {
+        return mockMvc.perform(post("/api/documents/" + documentId + "/approve")
+                .with(csrf())
+                .with(authentication(loggedIn(accountId)))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"submissionRound\": 1}"));
+    }
+
+    private ResultActions withdraw(long accountId, long documentId) throws Exception {
+        return mockMvc.perform(post("/api/documents/" + documentId + "/withdraw")
+                .with(csrf())
+                .with(authentication(loggedIn(accountId)))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"submissionRound\": 1}"));
     }
 
     private ResultActions reject(long accountId, long documentId) throws Exception {

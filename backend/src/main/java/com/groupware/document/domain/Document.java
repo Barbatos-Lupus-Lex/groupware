@@ -202,9 +202,13 @@ public class Document {
     }
 
     public DocumentViewer checkViewableBy(long employeeId, List<Long> proxyEmployeeIds) {
+        if (status == DocumentStatus.DRAFT && drafterEmployeeId != employeeId) {
+            throw new BusinessException(ErrorCode.DOCUMENT_NOT_FOUND);
+        }
         AccessBasisType accessBasis = accessBasisOf(employeeId, proxyEmployeeIds)
                 .orElseThrow(() -> new BusinessException(ErrorCode.DOCUMENT_NOT_FOUND));
-        return new DocumentViewer(accessBasis, availabilityFor(employeeId, proxyEmployeeIds));
+        return new DocumentViewer(accessBasis, availabilityFor(employeeId, proxyEmployeeIds),
+                isWithdrawableBy(employeeId));
     }
 
     public Optional<DocumentViewLog> recordView(DocumentViewer viewer, Optional<LocalDateTime> lastViewedAt,
@@ -235,6 +239,22 @@ public class Document {
         return result;
     }
 
+    public WithdrawalResult withdraw(Withdrawal withdrawal, long sessionLoginHistoryId) {
+        if (drafterEmployeeId != withdrawal.employeeId()) {
+            throw new BusinessException(ErrorCode.DOCUMENT_NOT_FOUND);
+        }
+        checkInProgress();
+        if (submissionRound != withdrawal.submissionRound()) {
+            throw new BusinessException(ErrorCode.DOCUMENT_RESUBMITTED);
+        }
+        WithdrawalResult result = new WithdrawalResult(currentRoundSteps.stopForWithdrawal(),
+                new DocumentHistory(DocumentEventType.WITHDRAWN, drafterEmployeeId, sessionLoginHistoryId,
+                        withdrawal.reason()));
+        this.status = DocumentStatus.DRAFT;
+        this.workingSavedAt = withdrawal.withdrawnAt();
+        return result;
+    }
+
     public void complete(FinalApproval finalApproval, DocumentNumber documentNumber) {
         Objects.requireNonNull(finalApproval, "finalApproval");
         Objects.requireNonNull(documentNumber, "documentNumber");
@@ -261,6 +281,12 @@ public class Document {
             return Optional.of(AccessBasisType.PROXY);
         }
         return Optional.empty();
+    }
+
+    private boolean isWithdrawableBy(long employeeId) {
+        return drafterEmployeeId == employeeId
+                && status == DocumentStatus.IN_PROGRESS
+                && !currentRoundSteps.approvalStarted();
     }
 
     private boolean isRelatedTo(long employeeId, List<Long> proxyEmployeeIds) {

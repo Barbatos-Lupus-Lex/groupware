@@ -130,4 +130,14 @@
         AND    al.submission_round = #{submissionRound}
         AND    al.approval_line_status = 'WAITING'
     </update>
+
+    <update id="updateStoppedForWithdrawal">
+        UPDATE approval_line AS al
+        SET    al.approval_line_status = 'STOPPED',
+        al.updated_at = #{updatedAt},
+        al.updated_by = #{updatedBy}
+        WHERE  al.document_id = #{documentId}
+        AND    al.submission_round = #{submissionRound}
+        AND    al.approval_line_status IN ('CURRENT', 'WAITING')
+    </update>
 </mapper>

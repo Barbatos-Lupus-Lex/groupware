@@ -178,6 +178,29 @@ public class DocumentRepository {
         }
     }
 
+    public void saveWithdrawal(Document document, WithdrawalResult result) {
+        if (document.getStatus() != DocumentStatus.DRAFT) {
+            throw new IllegalStateException("회수한 문서만 회수로 저장할 수 있습니다.");
+        }
+        long documentId = document.getDocumentId();
+        int submissionRound = document.getSubmissionRound();
+        int stoppedRows = approvalLineMapper.updateStoppedForWithdrawal(
+                new ApprovalLineStoppedUpdate(documentId, submissionRound));
+        if (stoppedRows != result.stoppedSteps().size()) {
+            throw new IllegalStateException("회수로 중단할 결재 칸 수와 실제로 중단한 칸 수가 다릅니다. 문서 id = %d, 회차 = %d"
+                    .formatted(documentId, submissionRound));
+        }
+        updateWithdrawnDocument(document);
+        documentHistoryMapper.insert(new DocumentHistoryInsert(documentId, submissionRound, result.history()));
+    }
+
+    private void updateWithdrawnDocument(Document document) {
+        int updatedRows = documentMapper.updateWithdrawal(new DocumentWithdrawnUpdate(document));
+        if (updatedRows != 1) {
+            throw new BusinessException(ErrorCode.DOCUMENT_VERSION_CONFLICT);
+        }
+    }
+
     public Optional<LocalDateTime> findLastViewedAt(long documentId, Integer submissionRound, long accountId) {
         return documentViewLogMapper.findLastViewedAt(documentId, submissionRound, accountId);
     }

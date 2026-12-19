@@ -28,4 +28,6 @@ interface DocumentMapper {
     int updateCompletion(DocumentCompletedUpdate documentCompletedUpdate);
 
     int updateRejection(DocumentRejectedUpdate documentRejectedUpdate);
+
+    int updateWithdrawal(DocumentWithdrawnUpdate documentWithdrawnUpdate);
 }
