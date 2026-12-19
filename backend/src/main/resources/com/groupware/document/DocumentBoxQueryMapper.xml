@@ -2,8 +2,8 @@
 <!DOCTYPE mapper
         PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.groupware.document.service.DocumentBoxQueryMapper">
-    <resultMap id="pendingApprovalRow" type="com.groupware.document.service.PendingApprovalRow">
+<mapper namespace="com.groupware.document.service.box.DocumentBoxQueryMapper">
+    <resultMap id="pendingApprovalRow" type="com.groupware.document.service.box.PendingApprovalRow">
         <constructor>
             <idArg column="document_id" name="documentId" javaType="_long"/>
             <arg column="title" name="title" javaType="string"/>
@@ -17,13 +17,13 @@
         </constructor>
     </resultMap>
 
-    <resultMap id="myDocumentRow" type="com.groupware.document.service.MyDocumentRow">
+    <resultMap id="myDocumentRow" type="com.groupware.document.service.box.MyDocumentRow">
         <constructor>
             <idArg column="document_id" name="documentId" javaType="_long"/>
             <arg column="document_no" name="documentNo" javaType="string"/>
             <arg column="title" name="title" javaType="string"/>
             <arg column="form_name" name="formName" javaType="string"/>
-            <arg column="document_status" name="documentStatus" javaType="com.groupware.document.domain.DocumentStatus"/>
+            <arg column="document_status" name="documentStatus" javaType="com.groupware.document.domain.code.DocumentStatus"/>
             <arg column="urgent" name="urgent" javaType="_boolean" typeHandler="com.groupware.common.YesNoBooleanTypeHandler"/>
             <arg column="last_submitted_at" name="lastSubmittedAt" javaType="java.time.LocalDateTime"/>
             <arg column="completed_at" name="completedAt" javaType="java.time.LocalDateTime"/>

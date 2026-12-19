@@ -1,11 +1,11 @@
 package com.groupware.document.web;
 
 import com.groupware.account.AuthenticatedAccount;
-import com.groupware.document.service.DocumentBoxService;
-import com.groupware.document.service.DocumentPage;
-import com.groupware.document.service.MyDocumentItem;
-import com.groupware.document.service.PageQuery;
-import com.groupware.document.service.PendingApprovalItem;
+import com.groupware.document.service.box.DocumentBoxService;
+import com.groupware.document.service.box.DocumentPage;
+import com.groupware.document.service.box.MyDocumentItem;
+import com.groupware.document.service.box.PageQuery;
+import com.groupware.document.service.box.PendingApprovalItem;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;

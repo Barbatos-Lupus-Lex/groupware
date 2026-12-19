@@ -1,5 +1,10 @@
 package com.groupware.document.domain;
 
+import com.groupware.document.domain.code.ApprovalLineStatus;
+import com.groupware.document.domain.code.ApprovalProcessType;
+import com.groupware.document.domain.code.ApproverType;
+import com.groupware.document.domain.process.ApprovalProcess;
+import com.groupware.document.domain.value.ApproverSignature;
 import com.groupware.organization.DepartmentType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

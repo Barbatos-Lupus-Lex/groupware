@@ -1,6 +1,6 @@
 package com.groupware.document.persistence;
 
-import com.groupware.document.domain.AccessBasisType;
+import com.groupware.document.domain.code.AccessBasisType;
 import com.groupware.document.domain.DocumentViewLog;
 import lombok.Getter;
 

@@ -11,6 +11,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
+import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
 public class PackageRuleTest {
 
@@ -41,6 +42,14 @@ public class PackageRuleTest {
                 .whereLayer("Service").mayOnlyBeAccessedByLayers("Web")
                 .whereLayer("Persistence").mayOnlyBeAccessedByLayers("Service")
                 .whereLayer("Domain").mayOnlyBeAccessedByLayers("Service", "Persistence")
+                .check(CLASSES);
+    }
+
+    @Test
+    @DisplayName("문서 서비스의 기능 폴더는 서로 부르지 않는다")
+    void documentServiceFeaturesDoNotDependOnEachOther() {
+        slices().matching("com.groupware.document.service.(*)..")
+                .should().notDependOnEachOther()
                 .check(CLASSES);
     }
 

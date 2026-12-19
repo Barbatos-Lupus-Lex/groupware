@@ -1,5 +1,7 @@
 package com.groupware.document.domain;
 
+import com.groupware.document.domain.code.ApproverType;
+
 import java.util.Objects;
 
 /**

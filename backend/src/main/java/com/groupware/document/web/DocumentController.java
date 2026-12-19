@@ -1,7 +1,25 @@
 package com.groupware.document.web;
 
 import com.groupware.account.AuthenticatedAccount;
-import com.groupware.document.service.*;
+import com.groupware.document.service.approve.ApproveDocumentCommand;
+import com.groupware.document.service.approve.ApproveDocumentRequest;
+import com.groupware.document.service.approve.DocumentApproveService;
+import com.groupware.document.service.approve.DocumentApprovedResponse;
+import com.groupware.document.service.draft.*;
+import com.groupware.document.service.reject.DocumentRejectService;
+import com.groupware.document.service.reject.DocumentRejectedResponse;
+import com.groupware.document.service.reject.RejectDocumentCommand;
+import com.groupware.document.service.reject.RejectDocumentRequest;
+import com.groupware.document.service.submit.DocumentSubmitService;
+import com.groupware.document.service.submit.DocumentSubmittedResponse;
+import com.groupware.document.service.submit.SubmitDocumentCommand;
+import com.groupware.document.service.submit.SubmitDocumentRequest;
+import com.groupware.document.service.view.DocumentViewResponse;
+import com.groupware.document.service.view.DocumentViewService;
+import com.groupware.document.service.withdraw.DocumentWithdrawService;
+import com.groupware.document.service.withdraw.DocumentWithdrawnResponse;
+import com.groupware.document.service.withdraw.WithdrawDocumentCommand;
+import com.groupware.document.service.withdraw.WithdrawDocumentRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;

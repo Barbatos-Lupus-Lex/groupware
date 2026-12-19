@@ -2,6 +2,15 @@ package com.groupware.document.domain;
 
 import com.groupware.common.BusinessException;
 import com.groupware.common.ErrorCode;
+import com.groupware.document.domain.code.AccessBasisType;
+import com.groupware.document.domain.code.ApprovalProcessType;
+import com.groupware.document.domain.code.DocumentStatus;
+import com.groupware.document.domain.history.DocumentEventType;
+import com.groupware.document.domain.history.DocumentHistory;
+import com.groupware.document.domain.process.*;
+import com.groupware.document.domain.value.DocumentNumber;
+import com.groupware.document.domain.value.DocumentVersion;
+import com.groupware.document.domain.value.DrafterSignature;
 import com.groupware.form.ApprovalRule;
 import com.groupware.form.CurrentFormVersion;
 import com.groupware.organization.EmployeeAffiliation;
