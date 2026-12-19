@@ -92,10 +92,13 @@ public final class ApprovalLineSteps {
                 historyOf(DocumentEventType.REJECTED, currentStep, process, sessionLoginHistoryId));
     }
 
-    List<ApprovalLineStep> stopForWithdrawal() {
-        boolean approvalStarted = steps.stream()
+    boolean approvalStarted() {
+        return steps.stream()
                 .anyMatch(step -> step.getStatus() == ApprovalLineStatus.APPROVED);
-        if (approvalStarted) {
+    }
+
+    List<ApprovalLineStep> stopForWithdrawal() {
+        if (approvalStarted()) {
             throw new BusinessException(ErrorCode.APPROVAL_ALREADY_STARTED);
         }
         return steps.stream()

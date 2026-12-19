@@ -49,7 +49,8 @@ public record DocumentViewResponse(
                 new Drafter(header.drafterName(), header.drafterDepartmentName(), header.drafterGradeName(),
                         header.drafterDutyName()),
                 roundsOf(lines),
-                new Viewer(viewer.accessBasis(), viewer.availability(), noticeOf(viewer.availability())));
+                new Viewer(viewer.accessBasis(), viewer.availability(), viewer.withdrawable(),
+                        noticeOf(viewer.availability())));
     }
 
     private static List<Round> roundsOf(List<DocumentViewApprovalLine> lines) {
@@ -107,6 +108,7 @@ public record DocumentViewResponse(
     public record Signer(String name, String departmentName, String gradeName, String dutyName) {
     }
 
-    public record Viewer(AccessBasisType accessBasis, ApprovalAvailability availability, String notice) {
+    public record Viewer(AccessBasisType accessBasis, ApprovalAvailability availability, boolean withdrawable,
+                         String notice) {
     }
 }
