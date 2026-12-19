@@ -21,7 +21,7 @@ public enum ErrorCode {
     DOCUMENT_VERSION_CONFLICT(HttpStatus.CONFLICT, "다른 곳에서 먼저 바뀌었습니다. 문서를 다시 불러와 주세요."),
     FORM_NOT_SUBMITTABLE(HttpStatus.CONFLICT, "사용하지 않는 양식이라 상신할 수 없습니다. 관리자에게 문의해 주세요."),
     DOCUMENT_NOT_IN_PROGRESS(HttpStatus.CONFLICT, "결재 중인 문서가 아닙니다."),
-    DOCUMENT_RESUBMITTED(HttpStatus.CONFLICT, "문서가 다시 상신되었습니다. 새 내용을 불러온 뒤 결재해 주세요."),
+    DOCUMENT_RESUBMITTED(HttpStatus.CONFLICT, "문서가 다시 상신되었습니다. 새 내용을 불러와 주세요."),
     NOT_APPROVAL_TURN(HttpStatus.CONFLICT, "지금 결재할 차례가 아닙니다."),
     APPROVAL_ALREADY_STARTED(HttpStatus.CONFLICT, "이미 승인한 결재자가 있어 회수할 수 없습니다."),
     PROXY_ASSIGNMENT_OVERLAPPED(HttpStatus.CONFLICT, "대결 배정이 겹쳐 처리할 수 없습니다. 관리자에게 문의해 주세요."),

@@ -16,6 +16,7 @@ class DocumentController {
     private final DocumentSubmitService documentSubmitService;
     private final DocumentApproveService documentApproveService;
     private final DocumentRejectService documentRejectService;
+    private final DocumentWithdrawService documentWithdrawService;
     private final DocumentViewService documentViewService;
 
     @PostMapping("/api/documents")
@@ -69,5 +70,14 @@ class DocumentController {
             @Valid @RequestBody RejectDocumentRequest request
     ) {
         return documentRejectService.reject(new RejectDocumentCommand(authenticatedAccount, documentId, request));
+    }
+
+    @PostMapping("/api/documents/{documentId}/withdraw")
+    DocumentWithdrawnResponse withdraw(
+            @AuthenticationPrincipal AuthenticatedAccount authenticatedAccount,
+            @PathVariable long documentId,
+            @Valid @RequestBody WithdrawDocumentRequest request
+    ) {
+        return documentWithdrawService.withdraw(new WithdrawDocumentCommand(authenticatedAccount, documentId, request));
     }
 }
