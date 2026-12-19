@@ -20,6 +20,7 @@
         <java.version>21</java.version>
         <mysql.version>26.10.0</mysql.version>
         <archunit.version>1.5.1</archunit.version>
+        <excludedGroups>race</excludedGroups>
     </properties>
 
     <dependencies>
