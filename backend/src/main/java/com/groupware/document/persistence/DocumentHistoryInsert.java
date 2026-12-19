@@ -15,6 +15,7 @@ class DocumentHistoryInsert {
     private final int submissionRound;
     private final Integer step;
     private final DocumentEventType documentEventType;
+    private final String reason;
     private final long businessActorEmployeeId;
     private final long sessionLoginHistoryId;
     private final String contentHash;
@@ -24,13 +25,19 @@ class DocumentHistoryInsert {
 
     DocumentHistoryInsert(DocumentVersionInsert documentVersion, DocumentHistory documentHistory) {
         this(documentVersion.getDocumentId(), documentVersion.getSubmissionRound(), null,
-                documentHistory.documentEventType(), documentHistory.businessActorEmployeeId(),
-                documentHistory.sessionLoginHistoryId(), documentVersion.getContentHash());
+                documentHistory.documentEventType(), documentHistory.reason(),
+                documentHistory.businessActorEmployeeId(), documentHistory.sessionLoginHistoryId(),
+                documentVersion.getContentHash());
+    }
+
+    DocumentHistoryInsert(long documentId, int submissionRound, DocumentHistory documentHistory) {
+        this(documentId, submissionRound, null, documentHistory.documentEventType(), documentHistory.reason(),
+                documentHistory.businessActorEmployeeId(), documentHistory.sessionLoginHistoryId(), null);
     }
 
     DocumentHistoryInsert(long documentId, int submissionRound, ApprovalHistory approvalHistory,
                           String versionContentHash) {
-        this(documentId, submissionRound, approvalHistory.step(), approvalHistory.documentEventType(),
+        this(documentId, submissionRound, approvalHistory.step(), approvalHistory.documentEventType(), null,
                 approvalHistory.businessActorEmployeeId(), approvalHistory.sessionLoginHistoryId(),
                 versionContentHash);
     }
@@ -39,6 +46,7 @@ class DocumentHistoryInsert {
                                   int submissionRound,
                                   Integer step,
                                   DocumentEventType documentEventType,
+                                  String reason,
                                   long businessActorEmployeeId,
                                   long sessionLoginHistoryId,
                                   String versionContentHash) {
@@ -46,6 +54,7 @@ class DocumentHistoryInsert {
         this.submissionRound = submissionRound;
         this.step = step;
         this.documentEventType = documentEventType;
+        this.reason = reason;
         this.businessActorEmployeeId = businessActorEmployeeId;
         this.sessionLoginHistoryId = sessionLoginHistoryId;
         this.contentHash = documentEventType.carriesContentHash()
