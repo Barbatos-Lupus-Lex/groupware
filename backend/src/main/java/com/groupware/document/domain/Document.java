@@ -235,6 +235,22 @@ public class Document {
         return result;
     }
 
+    public WithdrawalResult withdraw(Withdrawal withdrawal, long sessionLoginHistoryId) {
+        if (drafterEmployeeId != withdrawal.employeeId()) {
+            throw new BusinessException(ErrorCode.DOCUMENT_NOT_FOUND);
+        }
+        checkInProgress();
+        if (submissionRound != withdrawal.submissionRound()) {
+            throw new BusinessException(ErrorCode.DOCUMENT_RESUBMITTED);
+        }
+        WithdrawalResult result = new WithdrawalResult(currentRoundSteps.stopForWithdrawal(),
+                new DocumentHistory(DocumentEventType.WITHDRAWN, drafterEmployeeId, sessionLoginHistoryId,
+                        withdrawal.reason()));
+        this.status = DocumentStatus.DRAFT;
+        this.workingSavedAt = withdrawal.withdrawnAt();
+        return result;
+    }
+
     public void complete(FinalApproval finalApproval, DocumentNumber documentNumber) {
         Objects.requireNonNull(finalApproval, "finalApproval");
         Objects.requireNonNull(documentNumber, "documentNumber");

@@ -1,5 +1,8 @@
 package com.groupware.document.domain;
 
+import com.groupware.common.BusinessException;
+import com.groupware.common.ErrorCode;
+
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -87,6 +90,17 @@ public final class ApprovalLineSteps {
                 .toList();
         return new RejectionResult(rejectedStep, stoppedSteps,
                 historyOf(DocumentEventType.REJECTED, currentStep, process, sessionLoginHistoryId));
+    }
+
+    List<ApprovalLineStep> stopForWithdrawal() {
+        boolean approvalStarted = steps.stream()
+                .anyMatch(step -> step.getStatus() == ApprovalLineStatus.APPROVED);
+        if (approvalStarted) {
+            throw new BusinessException(ErrorCode.APPROVAL_ALREADY_STARTED);
+        }
+        return steps.stream()
+                .map(step -> step.stop())
+                .toList();
     }
 
     boolean isCompletedBy(FinalApproval finalApproval) {
