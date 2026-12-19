@@ -41,7 +41,7 @@ public class FormFixture {
         return form("Y");
     }
 
-    long inactiveForm() {
+    public long inactiveForm() {
         return form("N");
     }
 
@@ -49,11 +49,15 @@ public class FormFixture {
      * 양식 버전을 넣는다. 번호는 한 양식 안에서 겹치면 안 된다(x_form_version_number).u
      */
     public long formVersion(long formId, int formVersionNumber) {
+        return formVersion(formId, formVersionNumber, "테스트양식 " + suffix, TEMPLATE);
+    }
+
+    public long formVersion(long formId, int formVersionNumber, String formName, String template) {
         return insert(jdbcTemplate, """
                 INSERT INTO form_version (form_id, form_version_number, form_name, template,
                                           disclosure_scope_type, created_at, created_by)
                 VALUES (?, ?, ?, ?, 'ALL', ?, ?)
-                """, formId, formVersionNumber, "테스트양식 " + suffix, TEMPLATE, now, accountId);
+                """, formId, formVersionNumber, formName, template, now, accountId);
     }
 
     /**

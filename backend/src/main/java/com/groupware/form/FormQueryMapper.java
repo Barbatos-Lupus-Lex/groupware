@@ -17,5 +17,9 @@ interface FormQueryMapper {
     List<ApprovalRule> findApprovalRules(
             @Param("formId") long formId,
             @Param("baseDate")LocalDate baseDate
-            );
+    );
+
+    List<FormSummary> findCurrentForms();
+
+    Optional<FormTemplate> findCurrentTemplate(long formId);
 }
