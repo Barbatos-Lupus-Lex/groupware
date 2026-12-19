@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.groupware.document.service.DocumentBoxQueryMapper">
+    <resultMap id="pendingApprovalRow" type="com.groupware.document.service.PendingApprovalRow">
+        <constructor>
+            <idArg column="document_id" name="documentId" javaType="_long"/>
+            <arg column="title" name="title" javaType="string"/>
+            <arg column="form_name" name="formName" javaType="string"/>
+            <arg column="urgent" name="urgent" javaType="_boolean" typeHandler="com.groupware.common.YesNoBooleanTypeHandler"/>
+            <arg column="drafter_name" name="drafterName" javaType="string"/>
+            <arg column="drafter_department_name" name="drafterDepartmentName" javaType="string"/>
+            <arg column="submission_round" name="submissionRound" javaType="_int"/>
+            <arg column="arrived_at" name="arrivedAt" javaType="java.time.LocalDateTime"/>
+            <arg column="original_approver_name" name="originalApproverName" javaType="string"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="myDocumentRow" type="com.groupware.document.service.MyDocumentRow">
+        <constructor>
+            <idArg column="document_id" name="documentId" javaType="_long"/>
+            <arg column="document_no" name="documentNo" javaType="string"/>
+            <arg column="title" name="title" javaType="string"/>
+            <arg column="form_name" name="formName" javaType="string"/>
+            <arg column="document_status" name="documentStatus" javaType="com.groupware.document.domain.DocumentStatus"/>
+            <arg column="urgent" name="urgent" javaType="_boolean" typeHandler="com.groupware.common.YesNoBooleanTypeHandler"/>
+            <arg column="last_submitted_at" name="lastSubmittedAt" javaType="java.time.LocalDateTime"/>
+            <arg column="completed_at" name="completedAt" javaType="java.time.LocalDateTime"/>
+            <arg column="updated_at" name="updatedAt" javaType="java.time.LocalDateTime"/>
+            <arg column="current_approver_name" name="currentApproverName" javaType="string"/>
+            <arg column="current_arrived_at" name="currentArrivedAt" javaType="java.time.LocalDateTime"/>
+        </constructor>
+    </resultMap>
+
+    <sql id="pendingApprovalFrom">
+        FROM   approval_line AS al
+        JOIN   document AS d
+        ON     d.document_id = al.document_id
+        AND    d.submission_round = al.submission_round
+    </sql>
+
+    <sql id="pendingApprovalWhere">
+        WHERE  al.approval_line_status = 'CURRENT'
+        AND    d.document_status = 'IN_PROGRESS'
+        AND    (
+        al.approver_employee_id = #{employeeId}
+        OR (
+        d.drafter_employee_id &lt;&gt; #{employeeId}
+        AND EXISTS (
+        SELECT 1
+        FROM   proxy_assignment AS pa
+        WHERE  pa.original_approver_employee_id = al.approver_employee_id
+        AND    pa.proxy_employee_id = #{employeeId}
+        AND    pa.start_at &lt;= #{baseTime}
+        AND    pa.end_at > #{baseTime}
+        AND    (pa.canceled_at IS NULL OR pa.canceled_at > #{baseTime})
+        )
+        )
+        )
+    </sql>
+
+    <select id="findPendingApprovals" resultMap="pendingApprovalRow">
+        SELECT d.document_id,
+        d.title,
+        fv.form_name,
+        d.urgent,
+        COALESCE(dv.drafter_name, e.employee_name) AS drafter_name,
+        dv.drafter_department_name,
+        d.submission_round,
+        al.arrived_at,
+        CASE WHEN al.approver_employee_id = #{employeeId} THEN NULL ELSE ae.employee_name END AS original_approver_name
+        <include refid="pendingApprovalFrom"/>
+        JOIN   document_version AS dv
+        ON     dv.document_id = d.document_id
+        AND    dv.submission_round = d.submission_round
+        JOIN   form_version AS fv
+        ON     fv.form_version_id = dv.form_version_id
+        JOIN   employee AS e
+        ON     e.employee_id = d.drafter_employee_id
+        JOIN   employee AS ae
+        ON     ae.employee_id = al.approver_employee_id
+        <include refid="pendingApprovalWhere"/>
+        ORDER BY al.arrived_at, d.document_id
+        LIMIT  #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countPendingApprovals" resultType="long">
+        SELECT COUNT(*)
+        <include refid="pendingApprovalFrom"/>
+        <include refid="pendingApprovalWhere"/>
+    </select>
+
+    <select id="findMyDocuments" resultMap="myDocumentRow">
+        SELECT d.document_id,
+        d.document_no,
+        d.title,
+        fv.form_name,
+        d.document_status,
+        d.urgent,
+        d.last_submitted_at,
+        d.completed_at,
+        d.updated_at,
+        ce.employee_name AS current_approver_name,
+        cal.arrived_at AS current_arrived_at
+        FROM   document AS d
+        LEFT JOIN document_version AS dv
+        ON     dv.document_id = d.document_id
+        AND    dv.submission_round = d.submission_round
+        JOIN   form_version AS fv
+        ON     fv.form_version_id = COALESCE(dv.form_version_id, d.form_version_id)
+        LEFT JOIN approval_line AS cal
+        ON     cal.document_id = d.document_id
+        AND    cal.submission_round = d.submission_round
+        AND    cal.approval_line_status = 'CURRENT'
+        AND    d.document_status = 'IN_PROGRESS'
+        LEFT JOIN employee AS ce
+        ON     ce.employee_id = cal.approver_employee_id
+        WHERE  d.drafter_employee_id = #{employeeId}
+        ORDER BY d.updated_at DESC, d.document_id DESC
+        LIMIT  #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countMyDocuments" resultType="long">
+        SELECT COUNT(*)
+        FROM   document AS d
+        WHERE  d.drafter_employee_id = #{employeeId}
+    </select>
+</mapper>
