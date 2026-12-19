@@ -3,6 +3,16 @@
         PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.groupware.form.FormQueryMapper">
+    <resultMap id="formTemplate" type="com.groupware.form.FormTemplate">
+        <constructor>
+            <idArg column="form_id" name="formId" javaType="_long"/>
+            <arg column="form_version_id" name="formVersionId" javaType="_long"/>
+            <arg column="form_name" name="formName" javaType="string"/>
+            <arg column="template" name="template" javaType="com.groupware.form.FormTemplateFields"
+                 typeHandler="com.groupware.form.FormTemplateTypeHandler"/>
+        </constructor>
+    </resultMap>
+
     <select id="findCurrentByFormId" resultType="com.groupware.form.CurrentFormVersion">
         SELECT f.form_id,
         fv.form_version_id,
@@ -30,5 +40,30 @@
         AND   ar.start_date &lt;= #{baseDate}
         AND   (ar.end_date IS NULL OR ar.end_date > #{baseDate})
         ORDER BY ar.condition_min_value
+    </select>
+    <select id="findCurrentForms" resultType="com.groupware.form.FormSummary">
+        SELECT f.form_id,
+        fv.form_name
+        FROM  form AS f
+        JOIN  form_version AS fv ON f.form_id = fv.form_id
+        WHERE f.active = 'Y'
+        AND   fv.form_version_number = (
+        SELECT MAX(lv.form_version_number)
+        FROM   form_version AS lv
+        WHERE  lv.form_id = f.form_id
+        )
+        ORDER BY fv.form_name, f.form_id
+    </select>
+    <select id="findCurrentTemplate" resultMap="formTemplate">
+        SELECT f.form_id,
+        fv.form_version_id,
+        fv.form_name,
+        fv.template
+        FROM  form AS f
+        JOIN  form_version AS fv ON f.form_id = fv.form_id
+        WHERE f.form_id = #{formId}
+        AND   f.active = 'Y'
+        ORDER BY fv.form_version_number DESC
+        LIMIT 1
     </select>
 </mapper>
