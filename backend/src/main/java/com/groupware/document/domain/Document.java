@@ -144,7 +144,7 @@ public class Document {
     }
 
     public void editDraft(String title, String body, boolean urgent, int expectedVersion, LocalDateTime now) {
-        checkUnchangedDraft(expectedVersion);
+        checkUnchangedEditable(expectedVersion);
         this.title = Objects.requireNonNull(title);
         this.body = Objects.requireNonNull(body);
         this.urgent = urgent;
@@ -160,6 +160,13 @@ public class Document {
         checkUnchangedDraft(expectedVersion);
     }
 
+    public void checkResubmittableBy(long employeeId, int expectedVersion) {
+        if (drafterEmployeeId != employeeId) {
+            throw new BusinessException(ErrorCode.DOCUMENT_NOT_FOUND);
+        }
+        checkUnchangedRejected(expectedVersion);
+    }
+
     public void submit(CurrentFormVersion latestFormVersion,
                        ApprovalRule approvalRule,
                        EmployeeAffiliation drafterAffiliation,
@@ -169,6 +176,30 @@ public class Document {
         if (status != DocumentStatus.DRAFT) {
             throw new BusinessException(ErrorCode.DOCUMENT_NOT_DRAFT);
         }
+        startNextRound(latestFormVersion, approvalRule, drafterAffiliation, approvalLine,
+                DocumentEventType.SUBMITTED, sessionLoginHistoryId, submittedAt);
+    }
+
+    public void resubmit(CurrentFormVersion latestFormVersion,
+                         ApprovalRule approvalRule,
+                         EmployeeAffiliation drafterAffiliation,
+                         ApprovalLine approvalLine,
+                         long sessionLoginHistoryId,
+                         LocalDateTime resubmittedAt) {
+        if (status != DocumentStatus.REJECTED) {
+            throw new BusinessException(ErrorCode.DOCUMENT_NOT_REJECTED);
+        }
+        startNextRound(latestFormVersion, approvalRule, drafterAffiliation, approvalLine,
+                DocumentEventType.RESUBMITTED, sessionLoginHistoryId, resubmittedAt);
+    }
+
+    private void startNextRound(CurrentFormVersion latestFormVersion,
+                                ApprovalRule approvalRule,
+                                EmployeeAffiliation drafterAffiliation,
+                                ApprovalLine approvalLine,
+                                DocumentEventType eventType,
+                                long sessionLoginHistoryId,
+                                LocalDateTime submittedAt) {
         int round = submissionRound == null ? 1 : submissionRound + 1;
         DrafterSignature drafterSignature = new DrafterSignature(drafterAffiliation.employeeName(),
                 drafterAffiliation.departmentName(), drafterAffiliation.gradeName(), drafterAffiliation.dutyTitle());
@@ -176,7 +207,7 @@ public class Document {
         this.newVersion = new DocumentVersion(round, latestFormVersion.formVersionId(), body,
                 DocumentVersion.CURRENT_RENDERER_VERSION, approvalRule.approvalRuleId(), null, drafterSignature);
         this.approvalLineSteps = approvalLine.toApprovalLineSteps(submittedAt);
-        this.newHistory = new DocumentHistory(DocumentEventType.SUBMITTED, drafterEmployeeId, sessionLoginHistoryId);
+        this.newHistory = new DocumentHistory(eventType, drafterEmployeeId, sessionLoginHistoryId);
 
         this.status = DocumentStatus.IN_PROGRESS;
         this.formVersionId = latestFormVersion.formVersionId();
@@ -321,14 +352,36 @@ public class Document {
         if (status != DocumentStatus.DRAFT) {
             throw new BusinessException(ErrorCode.DOCUMENT_NOT_DRAFT);
         }
+        checkUnchangedVersion(expectedVersion);
+    }
+
+    private void checkUnchangedEditable(int expectedVersion) {
+        if (!isEditable()) {
+            throw new BusinessException(ErrorCode.DOCUMENT_NOT_DRAFT);
+        }
+        checkUnchangedVersion(expectedVersion);
+    }
+
+    private void checkUnchangedRejected(int expectedVersion) {
+        if (status != DocumentStatus.REJECTED) {
+            throw new BusinessException(ErrorCode.DOCUMENT_NOT_REJECTED);
+        }
+        checkUnchangedVersion(expectedVersion);
+    }
+
+    private void checkUnchangedVersion(int expectedVersion) {
         if (version != expectedVersion) {
             throw new BusinessException(ErrorCode.DOCUMENT_VERSION_CONFLICT);
         }
     }
 
+    private boolean isEditable() {
+        return status == DocumentStatus.DRAFT || status == DocumentStatus.REJECTED;
+    }
+
     // 작업본은 임시저장 동안만 있다. 상신하면 작업본을 비우므로 상신한 문서는 비어 있어도 된다
     private void requireWorkingContentWhileDraft() {
-        if (status == DocumentStatus.DRAFT) {
+        if (isEditable()) {
             Objects.requireNonNull(body, "body");
             Objects.requireNonNull(workingSavedAt, "workingSavedAt");
         }

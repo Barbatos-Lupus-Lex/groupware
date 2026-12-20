@@ -206,9 +206,135 @@ public class DocumentTest {
                 .isEqualTo(ErrorCode.DOCUMENT_NOT_DRAFT);
     }
 
+    @Test
+    @DisplayName("반려된 문서를 연 뒤 바뀐 것이 없으면 작업본을 고칠 수 있고, 상태는 반려 그대로다.")
+    void rejectedDocumentCanBeEditedAndStaysRejected() {
+        Document document = rejectedDocument(5);
+
+        document.editDraft("고친 제목", "고친 본문", true, 5, EDITED_AT);
+
+        assertThat(document.getTitle()).isEqualTo("고친 제목");
+        assertThat(document.getBody()).isEqualTo("고친 본문");
+        assertThat(document.getWorkingSavedAt()).isEqualTo(EDITED_AT);
+        assertThat(document.getStatus()).isEqualTo(DocumentStatus.REJECTED);
+    }
+
+    @Test
+    @DisplayName("반려된 문서를 옛 문서 version으로 고치면 DOCUMENT_VERSION_CONFLICT로 거절한다.")
+    void rejectedDocumentWithStaleVersionCannotBeEdited() {
+        Document document = rejectedDocument(5);
+
+        assertThatThrownBy(() -> document.editDraft("고친 제목", "고친 본문", true, 4, EDITED_AT))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.DOCUMENT_VERSION_CONFLICT);
+    }
+
+    @Test
+    @DisplayName("반려된 문서는 작업본 없이 만들 수 없다.")
+    void rejectedDocumentRequiresWorkingContent() {
+        assertThatThrownBy(() -> Document.restore(7L, DocumentStatus.REJECTED, 1L, "원래 제목", DRAFTER_ID,
+                "DEPARTMENT", false, null, null, 5, 1, DRAFTER_DEPARTMENT_ID, DRAFTER_DEPARTMENT_ID, SAVED_AT))
+                .isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
+    @DisplayName("기안자가 연 뒤 바뀌지 않은 반려 문서는 다시 올릴 수 있다.")
+    void drafterCanResubmitUnchangedRejectedDocument() {
+        Document document = rejectedDocument(5);
+
+        assertThatCode(() -> document.checkResubmittableBy(DRAFTER_ID, 5)).doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("기안자가 아닌 사원이 다시 올리면 문서가 있는지 알리지 않고 DOCUMENT_NOT_FOUND로 거절한다.")
+    void otherEmployeeCannotResubmit() {
+        Document document = rejectedDocument(5);
+
+        assertThatThrownBy(() -> document.checkResubmittableBy(OTHER_EMPLOYEE_ID, 5))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.DOCUMENT_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("반려된 문서를 연 뒤 다른 곳에서 먼저 저장했으면 다시 올리기도 DOCUMENT_VERSION_CONFLICT로 거절한다.")
+    void staleVersionCannotBeResubmitted() {
+        Document document = rejectedDocument(5);
+
+        assertThatThrownBy(() -> document.checkResubmittableBy(DRAFTER_ID, 4))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.DOCUMENT_VERSION_CONFLICT);
+    }
+
+    @Test
+    @DisplayName("반려되지 않은 문서를 옛 문서 version으로 다시 올리면 반려된 문서가 아니라는 이유를 먼저 알린다.")
+    void notRejectedIsCheckedBeforeVersion() {
+        Document document = documentOf(DocumentStatus.DRAFT, 3);
+
+        assertThatThrownBy(() -> document.checkResubmittableBy(DRAFTER_ID, 2))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.DOCUMENT_NOT_REJECTED);
+    }
+
+    @Test
+    @DisplayName("반려된 문서를 다시 올리면 다음 회차가 진행 중이 되고, 처리 이력은 재상신(RESUBMITTED)이며, 고친 본문이 확정본으로 옮겨 가 작업본이 빈다.")
+    void resubmitStartsNextRoundAsResubmitted() {
+        Document document = rejectedDocument(5);
+        document.editDraft("고친 제목", "고친 본문", false, 5, EDITED_AT);
+
+        resubmit(document);
+
+        assertThat(document.getStatus()).isEqualTo(DocumentStatus.IN_PROGRESS);
+        assertThat(document.getSubmissionRound()).isEqualTo(2);
+        assertThat(document.getNewVersion().submissionRound()).isEqualTo(2);
+        assertThat(document.getNewVersion().body()).isEqualTo("고친 본문");
+        assertThat(document.getNewHistory())
+                .isEqualTo(new DocumentHistory(DocumentEventType.RESUBMITTED, DRAFTER_ID, SESSION_LOGIN_HISTORY_ID));
+        assertThat(document.getBody()).isNull();
+        assertThat(document.getWorkingSavedAt()).isNull();
+        assertThat(document.getLastSubmittedAt()).isEqualTo(SUBMITTED_AT);
+        assertThat(document.getApprovalLineSteps()).hasSize(1);
+        assertThat(document.getDraftDepartmentId()).isEqualTo(DRAFTER_DEPARTMENT_ID);
+    }
+
+    @Test
+    @DisplayName("임시저장 문서는 다시 올리지 않고 DOCUMENT_NOT_REJECTED로 거절한다.")
+    void draftCannotBeResubmitted() {
+        Document document = documentOf(DocumentStatus.DRAFT, 3);
+
+        assertThatThrownBy(() -> resubmit(document))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.DOCUMENT_NOT_REJECTED);
+    }
+
+    @Test
+    @DisplayName("반려된 문서는 상신이 아니라 재상신으로만 다시 올리므로, 상신하면 DOCUMENT_NOT_DRAFT로 거절한다.")
+    void rejectedDocumentCannotBeSubmitted() {
+        Document document = rejectedDocument(5);
+
+        assertThatThrownBy(() -> submit(document, DRAFTER_AFFILIATION))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.DOCUMENT_NOT_DRAFT);
+    }
+
     private Document documentOf(DocumentStatus status, int version) {
         return Document.restore(7L, status, 1L, "원래 제목", DRAFTER_ID, "DEPARTMENT", false, "원래 본문", SAVED_AT,
                 version, null, null, null, null);
+    }
+
+    private Document rejectedDocument(int version) {
+        return Document.restore(7L, DocumentStatus.REJECTED, 1L, "원래 제목", DRAFTER_ID, "DEPARTMENT", false,
+                "원래 본문", SAVED_AT, version, 1, DRAFTER_DEPARTMENT_ID, DRAFTER_DEPARTMENT_ID, SAVED_AT);
+    }
+
+    private void resubmit(Document document) {
+        document.resubmit(LATEST_FORM_VERSION, NONE_RULE, DRAFTER_AFFILIATION, approvalLine(),
+                SESSION_LOGIN_HISTORY_ID, SUBMITTED_AT);
     }
 
     private void submit(Document document, EmployeeAffiliation affiliation) {
