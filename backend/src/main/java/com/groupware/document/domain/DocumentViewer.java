@@ -5,6 +5,7 @@ import com.groupware.document.domain.code.AccessBasisType;
 public record DocumentViewer(
         AccessBasisType accessBasis,
         ApprovalAvailability availability,
-        boolean withdrawable
+        boolean withdrawable,
+        boolean editable
 ) {
 }

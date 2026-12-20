@@ -49,7 +49,7 @@ public class DocumentViewTest {
         DocumentViewer viewer = document.checkViewableBy(DRAFTER_ID, List.of());
 
         assertThat(viewer).isEqualTo(
-                new DocumentViewer(AccessBasisType.DRAFTER, ApprovalAvailability.NONE, false));
+                new DocumentViewer(AccessBasisType.DRAFTER, ApprovalAvailability.NONE, false, false));
     }
 
     @Test
@@ -60,7 +60,7 @@ public class DocumentViewTest {
         DocumentViewer viewer = document.checkViewableBy(LEE_OFFICE_HEAD_ID, List.of());
 
         assertThat(viewer).isEqualTo(
-                new DocumentViewer(AccessBasisType.APPROVAL_LINE, ApprovalAvailability.SELF, false));
+                new DocumentViewer(AccessBasisType.APPROVAL_LINE, ApprovalAvailability.SELF, false, false));
     }
 
     @Test
@@ -71,7 +71,7 @@ public class DocumentViewTest {
         DocumentViewer viewer = document.checkViewableBy(JUNG_DIVISION_HEAD_ID, List.of());
 
         assertThat(viewer).isEqualTo(
-                new DocumentViewer(AccessBasisType.APPROVAL_LINE, ApprovalAvailability.NONE, false));
+                new DocumentViewer(AccessBasisType.APPROVAL_LINE, ApprovalAvailability.NONE, false, false));
     }
 
     @Test
@@ -82,7 +82,7 @@ public class DocumentViewTest {
         DocumentViewer viewer = document.checkViewableBy(PARK_PROXY_ID, List.of(PARK_PROXY_ID));
 
         assertThat(viewer).isEqualTo(
-                new DocumentViewer(AccessBasisType.PROXY, ApprovalAvailability.PROXY, false));
+                new DocumentViewer(AccessBasisType.PROXY, ApprovalAvailability.PROXY, false, false));
     }
 
     @Test
@@ -93,7 +93,7 @@ public class DocumentViewTest {
         DocumentViewer viewer = document.checkViewableBy(PARK_PROXY_ID, List.of(PARK_PROXY_ID, CHOI_EMPLOYEE_ID));
 
         assertThat(viewer).isEqualTo(
-                new DocumentViewer(AccessBasisType.PROXY, ApprovalAvailability.PROXY_OVERLAPPED, false));
+                new DocumentViewer(AccessBasisType.PROXY, ApprovalAvailability.PROXY_OVERLAPPED, false, false));
     }
 
     @Test
@@ -107,7 +107,7 @@ public class DocumentViewTest {
         DocumentViewer viewer = document.checkViewableBy(PARK_PROXY_ID, List.of());
 
         assertThat(viewer).isEqualTo(
-                new DocumentViewer(AccessBasisType.APPROVAL_LINE, ApprovalAvailability.NONE, false));
+                new DocumentViewer(AccessBasisType.APPROVAL_LINE, ApprovalAvailability.NONE, false, false));
     }
 
     @Test
@@ -119,7 +119,7 @@ public class DocumentViewTest {
         DocumentViewer viewer = document.checkViewableBy(DRAFTER_ID, List.of());
 
         assertThat(viewer).isEqualTo(
-                new DocumentViewer(AccessBasisType.DRAFTER, ApprovalAvailability.SELF, true));
+                new DocumentViewer(AccessBasisType.DRAFTER, ApprovalAvailability.SELF, true, false));
     }
 
     @Test
@@ -148,7 +148,7 @@ public class DocumentViewTest {
         DocumentViewer viewer = document.checkViewableBy(LEE_OFFICE_HEAD_ID, List.of());
 
         assertThat(viewer).isEqualTo(
-                new DocumentViewer(AccessBasisType.APPROVAL_LINE, ApprovalAvailability.NONE, false));
+                new DocumentViewer(AccessBasisType.APPROVAL_LINE, ApprovalAvailability.NONE, false, false));
     }
 
     @Test
@@ -159,7 +159,7 @@ public class DocumentViewTest {
         DocumentViewer viewer = document.checkViewableBy(DRAFTER_ID, List.of());
 
         assertThat(viewer).isEqualTo(
-                new DocumentViewer(AccessBasisType.DRAFTER, ApprovalAvailability.NONE, true));
+                new DocumentViewer(AccessBasisType.DRAFTER, ApprovalAvailability.NONE, true, false));
         assertThat(document.withdraw(new Withdrawal(DRAFTER_ID, 1, null, VIEWED_AT), SESSION_LOGIN_HISTORY_ID)
                 .stoppedSteps()).hasSize(3);
     }
@@ -192,11 +192,27 @@ public class DocumentViewTest {
         DocumentViewer viewer = document.checkViewableBy(DRAFTER_ID, List.of());
 
         assertThat(viewer).isEqualTo(
-                new DocumentViewer(AccessBasisType.DRAFTER, ApprovalAvailability.NONE, false));
+                new DocumentViewer(AccessBasisType.DRAFTER, ApprovalAvailability.NONE, false, true));
         assertThatThrownBy(() -> document.checkViewableBy(KIM_TEAM_HEAD_ID, List.of()))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.DOCUMENT_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("반려된 문서를 기안자가 열면 고칠 수 있다(editable)고 받고, 반려한 김팀장이 열면 고칠 수 없다고 받는다.")
+    void onlyDrafterCanEditRejectedDocument() {
+        Document document = Document.restoreWithCurrentRoundSteps(7L, DocumentStatus.REJECTED, 1L, "출장 신청",
+                DRAFTER_ID, "DEPARTMENT", false, "본문", FIRST_APPROVED_AT, 5, 1, DEPARTMENT_ID, DEPARTMENT_ID,
+                SUBMITTED_AT, new ApprovalLineSteps(List.of(
+                        ApprovalLineStep.restore(KIM_SEAT, ApprovalLineStatus.REJECTED, SUBMITTED_AT, KIM_TEAM_HEAD_ID),
+                        ApprovalLineStep.restore(LEE_SEAT, ApprovalLineStatus.STOPPED, null),
+                        ApprovalLineStep.restore(JUNG_SEAT, ApprovalLineStatus.STOPPED, null))));
+
+        assertThat(document.checkViewableBy(DRAFTER_ID, List.of())).isEqualTo(
+                new DocumentViewer(AccessBasisType.DRAFTER, ApprovalAvailability.NONE, false, true));
+        assertThat(document.checkViewableBy(KIM_TEAM_HEAD_ID, List.of())).isEqualTo(
+                new DocumentViewer(AccessBasisType.APPROVAL_LINE, ApprovalAvailability.NONE, false, false));
     }
 
     @Test

@@ -133,7 +133,7 @@
         updated_by = #{updatedBy},
         version = version + 1
         WHERE document_id = #{documentId}
-        AND document_status = 'DRAFT'
+        AND document_status IN ('DRAFT', 'REJECTED')
         AND version = #{version}
     </update>
 
@@ -152,7 +152,7 @@
         d.updated_by = #{updatedBy},
         d.version = d.version + 1
         WHERE d.document_id = #{documentId}
-        AND d.document_status = 'DRAFT'
+        AND d.document_status IN ('DRAFT', 'REJECTED')
         AND d.version = #{version}
     </update>
 

@@ -545,6 +545,56 @@ public class DocumentRepositoryTest {
 
     @Test
     @WithRegularAccount
+    @DisplayName("반려된 문서의 작업본을 고쳐 저장하면 상태는 REJECTED 그대로이고, 고친 본문과 저장 시각이 남으며 version이 1 오른다.")
+    void savesEditedRejectedDocument() {
+        Document rejected = rejectedDocument();
+        LocalDateTime editedAt = LocalDateTime.now(clock);
+        rejected.editDraft("고친 제목", "고친 본문", false, rejected.getVersion(), editedAt);
+
+        int newVersion = documentRepository.updateDraft(rejected);
+
+        SavedDocument saved = SavedDocument.findById(jdbcTemplate, rejected.getDocumentId());
+        assertThat(saved.documentStatus()).isEqualTo("REJECTED");
+        assertThat(saved.workingSavedAt()).isEqualTo(editedAt);
+        assertThat(newVersion).isEqualTo(rejected.getVersion() + 1);
+        assertThat(saved.version()).isEqualTo(newVersion);
+        assertThat(documentRepository.findById(rejected.getDocumentId()).orElseThrow().getBody())
+                .isEqualTo("고친 본문");
+    }
+
+    @Test
+    @WithRegularAccount
+    @DisplayName("반려된 문서를 재상신해 저장하면 2회차 확정본과 지문이 같은 RESUBMITTED 이력이 남고, 2회차 결재 칸은 1번부터 CURRENT로 시작하며, 1회차의 반려 칸과 사유는 그대로 남는다.")
+    void savesResubmittedDocumentAsNextRound() {
+        Document rejected = rejectedDocument();
+        int versionBeforeResubmission = rejected.getVersion();
+        resubmit(rejected);
+
+        documentRepository.saveSubmission(rejected);
+
+        long documentId = rejected.getDocumentId();
+        SavedDocument saved = SavedDocument.findById(jdbcTemplate, documentId);
+        assertThat(saved.documentStatus()).isEqualTo("IN_PROGRESS");
+        assertThat(saved.submissionRound()).isEqualTo(2);
+        assertThat(saved.workingContent()).isNull();
+        assertThat(saved.version()).isEqualTo(versionBeforeResubmission + 1);
+
+        SavedDocumentVersion secondVersion = SavedDocumentVersion.findByDocumentAndRound(jdbcTemplate, documentId, 2);
+        SavedDocumentHistory secondHistory = SavedDocumentHistory.findByDocumentAndRound(jdbcTemplate, documentId, 2);
+        assertThat(secondHistory.documentEventType()).isEqualTo("RESUBMITTED");
+        assertThat(secondHistory.contentHash()).isEqualTo(secondVersion.contentHash());
+
+        List<SavedApprovalLine> secondLines = SavedApprovalLine.findAllByDocument(jdbcTemplate, documentId, 2);
+        assertThat(secondLines).extracting(line -> line.step()).containsExactly(1);
+        assertThat(secondLines.getFirst().approvalLineStatus()).isEqualTo("CURRENT");
+
+        List<SavedApprovalLine> firstLines = SavedApprovalLine.findAllByDocument(jdbcTemplate, documentId, 1);
+        assertThat(firstLines).extracting(line -> line.approvalLineStatus()).containsExactly("REJECTED", "STOPPED");
+        assertThat(firstRoundOpinion(documentId)).isEqualTo(REJECTION_REASON);
+    }
+
+    @Test
+    @WithRegularAccount
     @DisplayName("회수를 저장하면 차례 칸과 기다리던 칸이 모두 STOPPED가 되고(도착 시각은 그대로), 칸 차례와 지문이 없고 사유가 있는 회수 이력이 남는다.")
     void savesWithdrawnSteps() {
         Document document = documentRepository.findForApproval(documentWithTwoSteps().getDocumentId()).orElseThrow();
@@ -743,6 +793,33 @@ public class DocumentRepositoryTest {
         ApprovalProcess process = new ApprovalProcess(drafterEmployeeId, processType, rejectedAt, REJECTION_REASON,
                 new ApproverSignature("박사원", DEPARTMENT_NAME, "사원", null));
         return document.reject(process, SESSION_LOGIN_HISTORY_ID);
+    }
+
+    private Document rejectedDocument() {
+        Document document = documentRepository.findForApproval(documentWithTwoSteps().getDocumentId()).orElseThrow();
+        documentRepository.saveRejection(document, reject(document, LocalDateTime.now(clock)));
+        return documentRepository.findById(document.getDocumentId()).orElseThrow();
+    }
+
+    private void resubmit(Document rejected) {
+        long documentId = rejected.getDocumentId();
+        long drafterEmployeeId = rejected.getDrafterEmployeeId();
+        SavedDocumentVersion firstVersion = SavedDocumentVersion.findByDocumentAndRound(jdbcTemplate, documentId, 1);
+        Long formId = jdbcTemplate.queryForObject(
+                "SELECT form_id FROM form WHERE form_code = ?", Long.class, FORM_CODE
+        );
+        CurrentFormVersion formVersion = formQueryService.findCurrentByFormId(formId).orElseThrow();
+        ApprovalRule firstRoundRule = new ApprovalRule(firstVersion.approvalRuleId(), RuleConditionType.NONE, null, null,
+                DepartmentType.TEAM);
+        long departmentId = rejected.getDraftDepartmentId();
+        rejected.resubmit(formVersion, firstRoundRule, affiliation(drafterEmployeeId, departmentId),
+                selfApprovalLine(drafterEmployeeId, departmentId), SESSION_LOGIN_HISTORY_ID, LocalDateTime.now(clock));
+    }
+
+    private String firstRoundOpinion(long documentId) {
+        return jdbcTemplate.queryForObject(
+                "SELECT opinion FROM approval_line WHERE document_id = ? AND submission_round = 1 AND step = 1",
+                String.class, documentId);
     }
 
     private WithdrawalResult withdraw(Document document, String reason, LocalDateTime withdrawnAt) {

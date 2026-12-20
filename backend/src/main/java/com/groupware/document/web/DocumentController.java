@@ -72,6 +72,15 @@ class DocumentController {
         return documentSubmitService.submit(new SubmitDocumentCommand(authenticatedAccount, documentId, request));
     }
 
+    @PostMapping("/api/documents/{documentId}/resubmit")
+    DocumentSubmittedResponse resubmit(
+            @AuthenticationPrincipal AuthenticatedAccount authenticatedAccount,
+            @PathVariable long documentId,
+            @Valid @RequestBody SubmitDocumentRequest request
+    ) {
+        return documentSubmitService.resubmit(new SubmitDocumentCommand(authenticatedAccount, documentId, request));
+    }
+
     @PostMapping("/api/documents/{documentId}/approve")
     DocumentApprovedResponse approve(
             @AuthenticationPrincipal AuthenticatedAccount authenticatedAccount,
