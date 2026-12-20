@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
+//상신 시, 새로 만드는 결재선이다.
 public final class ApprovalLine {
 
     private final List<ApprovalStep> steps = new ArrayList<>();
