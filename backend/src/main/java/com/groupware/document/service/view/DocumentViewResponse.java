@@ -49,7 +49,7 @@ public record DocumentViewResponse(
                 new Drafter(header.drafterName(), header.drafterDepartmentName(), header.drafterGradeName(),
                         header.drafterDutyName()),
                 roundsOf(lines),
-                new Viewer(viewer.accessBasis(), viewer.availability(), viewer.withdrawable(),
+                new Viewer(viewer.accessBasis(), viewer.availability(), viewer.withdrawable(), viewer.editable(),
                         noticeOf(viewer.availability())));
     }
 
@@ -109,6 +109,6 @@ public record DocumentViewResponse(
     }
 
     public record Viewer(AccessBasisType accessBasis, ApprovalAvailability availability, boolean withdrawable,
-                         String notice) {
+                         boolean editable, String notice) {
     }
 }

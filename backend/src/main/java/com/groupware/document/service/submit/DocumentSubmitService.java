@@ -54,6 +54,26 @@ public class DocumentSubmitService {
         return new DocumentSubmittedResponse(document.getDocumentId(), document.getStatus(), document.getSubmissionRound());
     }
 
+    @Transactional
+    public DocumentSubmittedResponse resubmit(SubmitDocumentCommand command) {
+        LocalDateTime baseTime = LocalDateTime.now(clock);
+        LocalDate baseDate = baseTime.toLocalDate();
+
+        Document document = getDocument(command.documentId());
+        long drafterEmployeeId = findDrafterEmployeeId(command.accountId());
+        document.checkResubmittableBy(drafterEmployeeId, command.version());
+
+        CurrentFormVersion latestFormVersion = findLatestFormVersion(document);
+        ApprovalRule approvalRule = findApprovalRule(latestFormVersion, baseDate);
+        EmployeeAffiliation drafterAffiliation = findAffiliation(drafterEmployeeId, baseDate);
+        ApprovalLine approvalLine = createApprovalLine(drafterAffiliation, approvalRule, baseTime);
+
+        document.resubmit(latestFormVersion, approvalRule, drafterAffiliation, approvalLine,
+                command.loginHistoryId(), baseTime);
+        documentRepository.saveSubmission(document);
+        return new DocumentSubmittedResponse(document.getDocumentId(), document.getStatus(), document.getSubmissionRound());
+    }
+
     private Document getDocument(long documentId) {
         return documentRepository.findById(documentId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.DOCUMENT_NOT_FOUND));

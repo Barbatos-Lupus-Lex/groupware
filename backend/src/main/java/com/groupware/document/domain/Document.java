@@ -248,7 +248,7 @@ public class Document {
         AccessBasisType accessBasis = accessBasisOf(employeeId, proxyEmployeeIds)
                 .orElseThrow(() -> new BusinessException(ErrorCode.DOCUMENT_NOT_FOUND));
         return new DocumentViewer(accessBasis, availabilityFor(employeeId, proxyEmployeeIds),
-                isWithdrawableBy(employeeId));
+                isWithdrawableBy(employeeId), isEditableBy(employeeId));
     }
 
     public Optional<DocumentViewLog> recordView(
@@ -329,6 +329,10 @@ public class Document {
         return drafterEmployeeId == employeeId
                 && status == DocumentStatus.IN_PROGRESS
                 && !currentRoundSteps.approvalStarted();
+    }
+
+    private boolean isEditableBy(long employeeId) {
+        return drafterEmployeeId == employeeId && isEditable();
     }
 
     private boolean isRelatedTo(long employeeId, List<Long> proxyEmployeeIds) {
