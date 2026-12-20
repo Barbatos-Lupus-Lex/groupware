@@ -2,7 +2,7 @@ package com.groupware.organization;
 
 import java.util.Objects;
 
-//사원 한 명의 기준일 소속 정보(소속 부서, 직책, 직급)
+//사원 한 명의 기준일 소속 정보(소속 부서, 직책, 직급)전체
 public record EmployeeAffiliation(
         long employeeId,
         String employeeName,

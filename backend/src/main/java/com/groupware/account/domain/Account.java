@@ -1,6 +1,5 @@
 package com.groupware.account.domain;
 
-import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;

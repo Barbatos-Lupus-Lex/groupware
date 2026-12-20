@@ -220,8 +220,10 @@ public class Document {
                 isWithdrawableBy(employeeId));
     }
 
-    public Optional<DocumentViewLog> recordView(DocumentViewer viewer, Optional<LocalDateTime> lastViewedAt,
-                                                LocalDateTime viewedAt) {
+    public Optional<DocumentViewLog> recordView(
+            DocumentViewer viewer,
+            Optional<LocalDateTime> lastViewedAt,
+            LocalDateTime viewedAt) {
         if (submissionRound == null) {
             return Optional.empty();
         }

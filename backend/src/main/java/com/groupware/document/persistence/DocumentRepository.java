@@ -41,6 +41,8 @@ public class DocumentRepository {
                 .map(row -> toDocumentWithCurrentRoundSteps(row));
     }
 
+    // 보기용으로 문서 찾기
+    // 열람 근거(기안자인지, 결재선에 있는지, 대결자인지)로써 사용되며, 결재 가능 여부, 회수 가능 여부를 결정하는 데 쓴다.
     public Optional<Document> findForView(long documentId) {
         return documentMapper.findForView(documentId)
                 .map(row -> toDocumentWithCurrentRoundSteps(row));
