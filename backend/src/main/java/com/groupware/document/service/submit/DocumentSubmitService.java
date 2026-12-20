@@ -7,6 +7,7 @@ import com.groupware.document.domain.ApprovalLine;
 import com.groupware.document.domain.ApprovalLineDepartments;
 import com.groupware.document.domain.ApprovalLineDrafter;
 import com.groupware.document.domain.Document;
+import com.groupware.document.domain.process.SubmissionResult;
 import com.groupware.document.persistence.DocumentRepository;
 import com.groupware.form.ApprovalRule;
 import com.groupware.form.ApprovalRules;
@@ -48,9 +49,9 @@ public class DocumentSubmitService {
         EmployeeAffiliation drafterAffiliation = findAffiliation(drafterEmployeeId, baseDate);
         ApprovalLine approvalLine = createApprovalLine(drafterAffiliation, approvalRule, baseTime);
 
-        document.submit(latestFormVersion, approvalRule, drafterAffiliation, approvalLine,
+        SubmissionResult result = document.submit(latestFormVersion, approvalRule, drafterAffiliation, approvalLine,
                 command.loginHistoryId(), baseTime);
-        documentRepository.saveSubmission(document);
+        documentRepository.saveSubmission(document, result);
         return new DocumentSubmittedResponse(document.getDocumentId(), document.getStatus(), document.getSubmissionRound());
     }
 
@@ -68,9 +69,9 @@ public class DocumentSubmitService {
         EmployeeAffiliation drafterAffiliation = findAffiliation(drafterEmployeeId, baseDate);
         ApprovalLine approvalLine = createApprovalLine(drafterAffiliation, approvalRule, baseTime);
 
-        document.resubmit(latestFormVersion, approvalRule, drafterAffiliation, approvalLine,
-                command.loginHistoryId(), baseTime);
-        documentRepository.saveSubmission(document);
+        SubmissionResult result = document.resubmit(latestFormVersion, approvalRule, drafterAffiliation,
+                approvalLine, command.loginHistoryId(), baseTime);
+        documentRepository.saveSubmission(document, result);
         return new DocumentSubmittedResponse(document.getDocumentId(), document.getStatus(), document.getSubmissionRound());
     }
 

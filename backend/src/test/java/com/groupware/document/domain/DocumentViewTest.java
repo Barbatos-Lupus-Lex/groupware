@@ -136,8 +136,9 @@ public class DocumentViewTest {
     @Test
     @DisplayName("완료된 문서를 결재선의 이실장이 열면 근거는 결재선이고, 할 수 있는 처리는 없다.")
     void completedDocumentHasNothingToProcess() {
-        Document document = Document.restoreWithCurrentRoundSteps(7L, DocumentStatus.COMPLETED, 1L, "출장 신청",
-                DRAFTER_ID, "DEPARTMENT", false, null, null, 6, 1, DEPARTMENT_ID, DEPARTMENT_ID, SUBMITTED_AT,
+        Document document = Document.restoreWithCurrentRoundSteps(new DocumentSnapshot(
+                        7L, DocumentStatus.COMPLETED, 1L, "출장 신청",
+                        DRAFTER_ID, "DEPARTMENT", false, null, null, 6, 1, DEPARTMENT_ID, DEPARTMENT_ID, SUBMITTED_AT),
                 new ApprovalLineSteps(List.of(
                         ApprovalLineStep.restore(KIM_SEAT, ApprovalLineStatus.APPROVED, SUBMITTED_AT, KIM_TEAM_HEAD_ID),
                         ApprovalLineStep.restore(LEE_SEAT, ApprovalLineStatus.APPROVED, FIRST_APPROVED_AT,
@@ -182,12 +183,13 @@ public class DocumentViewTest {
     @Test
     @DisplayName("회수되어 임시저장이 된 문서는 기안자만 열 수 있고(회수할 수 없음), 그 회차의 김팀장이 열면 DOCUMENT_NOT_FOUND다.")
     void withdrawnDocumentIsVisibleOnlyToDrafter() {
-        Document document = Document.restoreWithCurrentRoundSteps(7L, DocumentStatus.DRAFT, 1L, "출장 신청",
+        Document document = Document.restoreWithCurrentRoundSteps(new DocumentSnapshot(
+                7L, DocumentStatus.DRAFT, 1L, "출장 신청",
                 DRAFTER_ID, "DEPARTMENT", false, "본문", VIEWED_AT, 5, 1, DEPARTMENT_ID, DEPARTMENT_ID,
-                SUBMITTED_AT, new ApprovalLineSteps(List.of(
-                        ApprovalLineStep.restore(KIM_SEAT, ApprovalLineStatus.STOPPED, SUBMITTED_AT),
-                        ApprovalLineStep.restore(LEE_SEAT, ApprovalLineStatus.STOPPED, null),
-                        ApprovalLineStep.restore(JUNG_SEAT, ApprovalLineStatus.STOPPED, null))));
+                SUBMITTED_AT), new ApprovalLineSteps(List.of(
+                ApprovalLineStep.restore(KIM_SEAT, ApprovalLineStatus.STOPPED, SUBMITTED_AT),
+                ApprovalLineStep.restore(LEE_SEAT, ApprovalLineStatus.STOPPED, null),
+                ApprovalLineStep.restore(JUNG_SEAT, ApprovalLineStatus.STOPPED, null))));
 
         DocumentViewer viewer = document.checkViewableBy(DRAFTER_ID, List.of());
 
@@ -202,12 +204,13 @@ public class DocumentViewTest {
     @Test
     @DisplayName("반려된 문서를 기안자가 열면 고칠 수 있다(editable)고 받고, 반려한 김팀장이 열면 고칠 수 없다고 받는다.")
     void onlyDrafterCanEditRejectedDocument() {
-        Document document = Document.restoreWithCurrentRoundSteps(7L, DocumentStatus.REJECTED, 1L, "출장 신청",
+        Document document = Document.restoreWithCurrentRoundSteps(new DocumentSnapshot(
+                7L, DocumentStatus.REJECTED, 1L, "출장 신청",
                 DRAFTER_ID, "DEPARTMENT", false, "본문", FIRST_APPROVED_AT, 5, 1, DEPARTMENT_ID, DEPARTMENT_ID,
-                SUBMITTED_AT, new ApprovalLineSteps(List.of(
-                        ApprovalLineStep.restore(KIM_SEAT, ApprovalLineStatus.REJECTED, SUBMITTED_AT, KIM_TEAM_HEAD_ID),
-                        ApprovalLineStep.restore(LEE_SEAT, ApprovalLineStatus.STOPPED, null),
-                        ApprovalLineStep.restore(JUNG_SEAT, ApprovalLineStatus.STOPPED, null))));
+                SUBMITTED_AT), new ApprovalLineSteps(List.of(
+                ApprovalLineStep.restore(KIM_SEAT, ApprovalLineStatus.REJECTED, SUBMITTED_AT, KIM_TEAM_HEAD_ID),
+                ApprovalLineStep.restore(LEE_SEAT, ApprovalLineStatus.STOPPED, null),
+                ApprovalLineStep.restore(JUNG_SEAT, ApprovalLineStatus.STOPPED, null))));
 
         assertThat(document.checkViewableBy(DRAFTER_ID, List.of())).isEqualTo(
                 new DocumentViewer(AccessBasisType.DRAFTER, ApprovalAvailability.NONE, false, true));
@@ -218,8 +221,9 @@ public class DocumentViewTest {
     @Test
     @DisplayName("한 번도 올리지 않은 임시저장은 회차가 없어 열람 기록을 남기지 않는다.")
     void draftLeavesNoViewLog() {
-        Document document = Document.restoreWithCurrentRoundSteps(7L, DocumentStatus.DRAFT, 1L, "출장 신청",
-                DRAFTER_ID, "DEPARTMENT", false, "본문", SUBMITTED_AT, 0, null, null, null, null,
+        Document document = Document.restoreWithCurrentRoundSteps(new DocumentSnapshot(
+                        7L, DocumentStatus.DRAFT, 1L, "출장 신청",
+                        DRAFTER_ID, "DEPARTMENT", false, "본문", SUBMITTED_AT, 0, null, null, null, null),
                 new ApprovalLineSteps(List.of()));
         DocumentViewer viewer = document.checkViewableBy(DRAFTER_ID, List.of());
 
@@ -249,9 +253,10 @@ public class DocumentViewTest {
     }
 
     private Document inProgressDocument(ApprovalLineSteps steps) {
-        return Document.restoreWithCurrentRoundSteps(7L, DocumentStatus.IN_PROGRESS, 1L, "출장 신청",
+        return Document.restoreWithCurrentRoundSteps(new DocumentSnapshot(
+                7L, DocumentStatus.IN_PROGRESS, 1L, "출장 신청",
                 DRAFTER_ID, "DEPARTMENT", false, null, null, 4, 1, DEPARTMENT_ID, DEPARTMENT_ID,
-                SUBMITTED_AT, steps);
+                SUBMITTED_AT), steps);
     }
 
     private ApprovalLineSteps kimTeamHeadTurn() {

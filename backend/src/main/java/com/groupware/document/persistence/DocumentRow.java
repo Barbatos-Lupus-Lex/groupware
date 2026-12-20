@@ -1,5 +1,6 @@
 package com.groupware.document.persistence;
 
+import com.groupware.document.domain.DocumentSnapshot;
 import com.groupware.document.domain.code.DocumentStatus;
 
 import java.time.LocalDateTime;
@@ -23,4 +24,9 @@ record DocumentRow(
         Long managingDepartmentId,
         LocalDateTime lastSubmittedAt
 ) {
+    DocumentSnapshot toSnapshot() {
+        return new DocumentSnapshot(documentId, documentStatus, formVersionId, title, drafterEmployeeId,
+                disclosureScopeType, urgent, body, workingSavedAt, version, submissionRound, draftDepartmentId,
+                managingDepartmentId, lastSubmittedAt);
+    }
 }

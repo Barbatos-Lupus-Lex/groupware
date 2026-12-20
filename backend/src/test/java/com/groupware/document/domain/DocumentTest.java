@@ -5,6 +5,7 @@ import com.groupware.common.ErrorCode;
 import com.groupware.document.domain.code.DocumentStatus;
 import com.groupware.document.domain.history.DocumentEventType;
 import com.groupware.document.domain.history.DocumentHistory;
+import com.groupware.document.domain.process.SubmissionResult;
 import com.groupware.form.ApprovalRule;
 import com.groupware.form.CurrentFormVersion;
 import com.groupware.form.RuleConditionType;
@@ -108,8 +109,9 @@ public class DocumentTest {
     @Test
     @DisplayName("작업본을 비운 상신된 문서를 다시 상신하면 DOCUMENT_NOT_DRAFT로 거절한다.")
     void submittedDocumentCannotBeSubmittedAgain() {
-        Document document = Document.restore(7L, DocumentStatus.IN_PROGRESS, 1L, "원래 제목", DRAFTER_ID,
-                "DEPARTMENT", false, null, null, 4, 1, DRAFTER_DEPARTMENT_ID, DRAFTER_DEPARTMENT_ID, SAVED_AT);
+        Document document = Document.restore(new DocumentSnapshot(
+                7L, DocumentStatus.IN_PROGRESS, 1L, "원래 제목", DRAFTER_ID,
+                "DEPARTMENT", false, null, null, 4, 1, DRAFTER_DEPARTMENT_ID, DRAFTER_DEPARTMENT_ID, SAVED_AT));
 
         assertThatThrownBy(() -> document.checkSubmittableBy(DRAFTER_ID, 4))
                 .isInstanceOf(BusinessException.class)
@@ -131,8 +133,9 @@ public class DocumentTest {
     @Test
     @DisplayName("임시저장 문서는 작업본 없이 만들 수 없다.")
     void draftRequiresWorkingContent() {
-        assertThatThrownBy(() -> Document.restore(7L, DocumentStatus.DRAFT, 1L, "원래 제목", DRAFTER_ID,
-                "DEPARTMENT", false, null, null, 0, null, null, null, null))
+        assertThatThrownBy(() -> Document.restore(new DocumentSnapshot(
+                7L, DocumentStatus.DRAFT, 1L, "원래 제목", DRAFTER_ID,
+                "DEPARTMENT", false, null, null, 0, null, null, null, null)))
                 .isInstanceOf(NullPointerException.class);
     }
 
@@ -141,11 +144,11 @@ public class DocumentTest {
     void firstSubmitIsRoundOneSubmitted() {
         Document document = documentOf(DocumentStatus.DRAFT, 3);
 
-        submit(document, DRAFTER_AFFILIATION);
+        SubmissionResult result = submit(document, DRAFTER_AFFILIATION);
 
         assertThat(document.getSubmissionRound()).isEqualTo(1);
-        assertThat(document.getNewVersion().submissionRound()).isEqualTo(1);
-        assertThat(document.getNewHistory())
+        assertThat(result.newVersion().submissionRound()).isEqualTo(1);
+        assertThat(result.history())
                 .isEqualTo(new DocumentHistory(DocumentEventType.SUBMITTED, DRAFTER_ID, SESSION_LOGIN_HISTORY_ID));
     }
 
@@ -154,16 +157,16 @@ public class DocumentTest {
     void submitMovesDraftToInProgress() {
         Document document = documentOf(DocumentStatus.DRAFT, 3);
 
-        submit(document, DRAFTER_AFFILIATION);
+        SubmissionResult result = submit(document, DRAFTER_AFFILIATION);
 
         assertThat(document.getStatus()).isEqualTo(DocumentStatus.IN_PROGRESS);
-        assertThat(document.getNewVersion().body()).isEqualTo("원래 본문");
+        assertThat(result.newVersion().body()).isEqualTo("원래 본문");
         assertThat(document.getBody()).isNull();
         assertThat(document.getWorkingSavedAt()).isNull();
         assertThat(document.getDraftDepartmentId()).isEqualTo(DRAFTER_DEPARTMENT_ID);
         assertThat(document.getManagingDepartmentId()).isEqualTo(DRAFTER_DEPARTMENT_ID);
         assertThat(document.getLastSubmittedAt()).isEqualTo(SUBMITTED_AT);
-        assertThat(document.getApprovalLineSteps()).hasSize(1);
+        assertThat(result.approvalLineSteps()).hasSize(1);
     }
 
     @Test
@@ -171,25 +174,26 @@ public class DocumentTest {
     void submitCopiesLatestFormVersion() {
         Document document = documentOf(DocumentStatus.DRAFT, 3);
 
-        submit(document, DRAFTER_AFFILIATION);
+        SubmissionResult result = submit(document, DRAFTER_AFFILIATION);
 
         assertThat(document.getFormVersionId()).isEqualTo(2L);
         assertThat(document.getDisclosureScopeType()).isEqualTo("ALL");
-        assertThat(document.getNewVersion().formVersionId()).isEqualTo(2L);
+        assertThat(result.newVersion().formVersionId()).isEqualTo(2L);
     }
 
     @Test
     @DisplayName("회수한 뒤 다시 상신하면 2회차지만 재상신이 아닌 상신이고, 기안 부서·관리 부서는 처음 상신 때 값을 지킨다.")
     void submitAfterWithdrawalIsSecondRoundSubmitted() {
-        Document document = Document.restore(7L, DocumentStatus.DRAFT, 1L, "원래 제목", DRAFTER_ID, "DEPARTMENT",
-                false, "원래 본문", SAVED_AT, 5, 1, DRAFTER_DEPARTMENT_ID, DRAFTER_DEPARTMENT_ID, SAVED_AT);
+        Document document = Document.restore(new DocumentSnapshot(
+                7L, DocumentStatus.DRAFT, 1L, "원래 제목", DRAFTER_ID, "DEPARTMENT",
+                false, "원래 본문", SAVED_AT, 5, 1, DRAFTER_DEPARTMENT_ID, DRAFTER_DEPARTMENT_ID, SAVED_AT));
         EmployeeAffiliation movedAffiliation = new EmployeeAffiliation(
                 DRAFTER_ID, "박사원", 20L, "총무팀", DepartmentType.TEAM, null, "사원");
 
-        submit(document, movedAffiliation);
+        SubmissionResult result = submit(document, movedAffiliation);
 
         assertThat(document.getSubmissionRound()).isEqualTo(2);
-        assertThat(document.getNewHistory().documentEventType()).isEqualTo(DocumentEventType.SUBMITTED);
+        assertThat(result.history().documentEventType()).isEqualTo(DocumentEventType.SUBMITTED);
         assertThat(document.getDraftDepartmentId()).isEqualTo(DRAFTER_DEPARTMENT_ID);
         assertThat(document.getManagingDepartmentId()).isEqualTo(DRAFTER_DEPARTMENT_ID);
     }
@@ -197,8 +201,9 @@ public class DocumentTest {
     @Test
     @DisplayName("이미 진행 중인 문서는 상신하지 않고 DOCUMENT_NOT_DRAFT로 거절한다.")
     void inProgressDocumentCannotBeSubmitted() {
-        Document document = Document.restore(7L, DocumentStatus.IN_PROGRESS, 1L, "원래 제목", DRAFTER_ID,
-                "DEPARTMENT", false, null, null, 4, 1, DRAFTER_DEPARTMENT_ID, DRAFTER_DEPARTMENT_ID, SAVED_AT);
+        Document document = Document.restore(new DocumentSnapshot(
+                7L, DocumentStatus.IN_PROGRESS, 1L, "원래 제목", DRAFTER_ID,
+                "DEPARTMENT", false, null, null, 4, 1, DRAFTER_DEPARTMENT_ID, DRAFTER_DEPARTMENT_ID, SAVED_AT));
 
         assertThatThrownBy(() -> submit(document, DRAFTER_AFFILIATION))
                 .isInstanceOf(BusinessException.class)
@@ -233,8 +238,9 @@ public class DocumentTest {
     @Test
     @DisplayName("반려된 문서는 작업본 없이 만들 수 없다.")
     void rejectedDocumentRequiresWorkingContent() {
-        assertThatThrownBy(() -> Document.restore(7L, DocumentStatus.REJECTED, 1L, "원래 제목", DRAFTER_ID,
-                "DEPARTMENT", false, null, null, 5, 1, DRAFTER_DEPARTMENT_ID, DRAFTER_DEPARTMENT_ID, SAVED_AT))
+        assertThatThrownBy(() -> Document.restore(new DocumentSnapshot(
+                7L, DocumentStatus.REJECTED, 1L, "원래 제목", DRAFTER_ID,
+                "DEPARTMENT", false, null, null, 5, 1, DRAFTER_DEPARTMENT_ID, DRAFTER_DEPARTMENT_ID, SAVED_AT)))
                 .isInstanceOf(NullPointerException.class);
     }
 
@@ -285,18 +291,18 @@ public class DocumentTest {
         Document document = rejectedDocument(5);
         document.editDraft("고친 제목", "고친 본문", false, 5, EDITED_AT);
 
-        resubmit(document);
+        SubmissionResult result = resubmit(document);
 
         assertThat(document.getStatus()).isEqualTo(DocumentStatus.IN_PROGRESS);
         assertThat(document.getSubmissionRound()).isEqualTo(2);
-        assertThat(document.getNewVersion().submissionRound()).isEqualTo(2);
-        assertThat(document.getNewVersion().body()).isEqualTo("고친 본문");
-        assertThat(document.getNewHistory())
+        assertThat(result.newVersion().submissionRound()).isEqualTo(2);
+        assertThat(result.newVersion().body()).isEqualTo("고친 본문");
+        assertThat(result.history())
                 .isEqualTo(new DocumentHistory(DocumentEventType.RESUBMITTED, DRAFTER_ID, SESSION_LOGIN_HISTORY_ID));
         assertThat(document.getBody()).isNull();
         assertThat(document.getWorkingSavedAt()).isNull();
         assertThat(document.getLastSubmittedAt()).isEqualTo(SUBMITTED_AT);
-        assertThat(document.getApprovalLineSteps()).hasSize(1);
+        assertThat(result.approvalLineSteps()).hasSize(1);
         assertThat(document.getDraftDepartmentId()).isEqualTo(DRAFTER_DEPARTMENT_ID);
     }
 
@@ -323,22 +329,24 @@ public class DocumentTest {
     }
 
     private Document documentOf(DocumentStatus status, int version) {
-        return Document.restore(7L, status, 1L, "원래 제목", DRAFTER_ID, "DEPARTMENT", false, "원래 본문", SAVED_AT,
-                version, null, null, null, null);
+        return Document.restore(new DocumentSnapshot(
+                7L, status, 1L, "원래 제목", DRAFTER_ID, "DEPARTMENT", false, "원래 본문", SAVED_AT,
+                version, null, null, null, null));
     }
 
     private Document rejectedDocument(int version) {
-        return Document.restore(7L, DocumentStatus.REJECTED, 1L, "원래 제목", DRAFTER_ID, "DEPARTMENT", false,
-                "원래 본문", SAVED_AT, version, 1, DRAFTER_DEPARTMENT_ID, DRAFTER_DEPARTMENT_ID, SAVED_AT);
+        return Document.restore(new DocumentSnapshot(
+                7L, DocumentStatus.REJECTED, 1L, "원래 제목", DRAFTER_ID, "DEPARTMENT", false,
+                "원래 본문", SAVED_AT, version, 1, DRAFTER_DEPARTMENT_ID, DRAFTER_DEPARTMENT_ID, SAVED_AT));
     }
 
-    private void resubmit(Document document) {
-        document.resubmit(LATEST_FORM_VERSION, NONE_RULE, DRAFTER_AFFILIATION, approvalLine(),
+    private SubmissionResult resubmit(Document document) {
+        return document.resubmit(LATEST_FORM_VERSION, NONE_RULE, DRAFTER_AFFILIATION, approvalLine(),
                 SESSION_LOGIN_HISTORY_ID, SUBMITTED_AT);
     }
 
-    private void submit(Document document, EmployeeAffiliation affiliation) {
-        document.submit(LATEST_FORM_VERSION, NONE_RULE, affiliation, approvalLine(),
+    private SubmissionResult submit(Document document, EmployeeAffiliation affiliation) {
+        return document.submit(LATEST_FORM_VERSION, NONE_RULE, affiliation, approvalLine(),
                 SESSION_LOGIN_HISTORY_ID, SUBMITTED_AT);
     }
 

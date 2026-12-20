@@ -7,6 +7,7 @@ import com.groupware.document.domain.code.DocumentStatus;
 import com.groupware.document.domain.process.ApprovalResult;
 import com.groupware.document.domain.process.FinalApproval;
 import com.groupware.document.domain.process.RejectionResult;
+import com.groupware.document.domain.process.SubmissionResult;
 import com.groupware.document.domain.process.WithdrawalResult;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
@@ -58,18 +59,12 @@ public class DocumentRepository {
     }
 
     private Document toDocument(DocumentRow row) {
-        return Document.restore(row.documentId(), row.documentStatus(), row.formVersionId(), row.title(),
-                row.drafterEmployeeId(), row.disclosureScopeType(), row.urgent(), row.body(),
-                row.workingSavedAt(), row.version(), row.submissionRound(),
-                row.draftDepartmentId(), row.managingDepartmentId(), row.lastSubmittedAt());
+        return Document.restore(row.toSnapshot());
     }
 
     private Document toDocumentWithCurrentRoundSteps(DocumentRow row) {
         ApprovalLineSteps currentRoundSteps = new ApprovalLineSteps(findCurrentRoundSteps(row));
-        return Document.restoreWithCurrentRoundSteps(row.documentId(), row.documentStatus(), row.formVersionId(),
-                row.title(), row.drafterEmployeeId(), row.disclosureScopeType(), row.urgent(), row.body(),
-                row.workingSavedAt(), row.version(), row.submissionRound(),
-                row.draftDepartmentId(), row.managingDepartmentId(), row.lastSubmittedAt(), currentRoundSteps);
+        return Document.restoreWithCurrentRoundSteps(row.toSnapshot(), currentRoundSteps);
     }
 
     private List<ApprovalLineStep> findCurrentRoundSteps(DocumentRow row) {
@@ -97,13 +92,13 @@ public class DocumentRepository {
         return document.getVersion() + 1;
     }
 
-    public void saveSubmission(Document document) {
-        DocumentVersionInsert documentVersion = new DocumentVersionInsert(document.getDocumentId(), document.getNewVersion());
+    public void saveSubmission(Document document, SubmissionResult result) {
+        DocumentVersionInsert documentVersion = new DocumentVersionInsert(document.getDocumentId(), result.newVersion());
         documentVersionMapper.insert(documentVersion);
-        for (ApprovalLineStep approvalLineStep : document.getApprovalLineSteps()) {
+        for (ApprovalLineStep approvalLineStep : result.approvalLineSteps()) {
             approvalLineMapper.insert(new ApprovalLineInsert(documentVersion, approvalLineStep));
         }
-        documentHistoryMapper.insert(new DocumentHistoryInsert(documentVersion, document.getNewHistory()));
+        documentHistoryMapper.insert(new DocumentHistoryInsert(documentVersion, result.history()));
         updateSubmittedDocument(document);
     }
 

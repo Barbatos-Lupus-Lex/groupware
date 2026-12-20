@@ -187,9 +187,10 @@ public class DocumentRepositoryTest {
     @WithRegularAccount
     @DisplayName("임시저장 문서를 처음 상신해 저장하면 문서가 IN_PROGRESS, 회차 1이 되고, 기안 부서와 관리 부서가 채워지며, 작업본이 비워지고 version이 1 오른다.")
     void savesSubmittedDocument() {
-        Document document = submittedDocument();
+        Submission submission = submittedDocument();
+        Document document = submission.document();
 
-        documentRepository.saveSubmission(document);
+        documentRepository.saveSubmission(document, submission.result());
 
         SavedDocument saved = SavedDocument.findById(jdbcTemplate, document.getDocumentId());
         assertThat(saved.documentStatus()).isEqualTo("IN_PROGRESS");
@@ -206,9 +207,10 @@ public class DocumentRepositoryTest {
     @WithRegularAccount
     @DisplayName("상신하면 확정본의 내용 해시와 상신 이력의 내용 해시가 같고, 저장된 확정본 글자로 다시 계산해도 같은 값이 나온다.")
     void versionAndHistoryShareContentHash() {
-        Document document = submittedDocument();
+        Submission submission = submittedDocument();
+        Document document = submission.document();
 
-        documentRepository.saveSubmission(document);
+        documentRepository.saveSubmission(document, submission.result());
 
         SavedDocumentVersion version = SavedDocumentVersion.findByDocumentAndRound(jdbcTemplate, document.getDocumentId(), 1);
         SavedDocumentHistory history = SavedDocumentHistory.findByDocumentAndRound(jdbcTemplate, document.getDocumentId(), 1);
@@ -224,14 +226,15 @@ public class DocumentRepositoryTest {
     @WithRegularAccount
     @DisplayName("상신하면 확정본에 작업본과 같은 {\"body\": 본문} 모양의 글자, 렌더러 버전 R1, 상신 때의 기안자 서명이 남는다.")
     void storesVersionContentAndRendererVersion() {
-        Document document = submittedDocument();
+        Submission submission = submittedDocument();
+        Document document = submission.document();
 
-        documentRepository.saveSubmission(document);
+        documentRepository.saveSubmission(document, submission.result());
 
         SavedDocumentVersion version = SavedDocumentVersion.findByDocumentAndRound(jdbcTemplate, document.getDocumentId(), 1);
         assertThat(version.content()).isEqualTo(VERSION_CONTENT);
         assertThat(version.rendererVersion()).isEqualTo("R1");
-        assertThat(version.approvalRuleId()).isEqualTo(document.getNewVersion().approvalRuleId());
+        assertThat(version.approvalRuleId()).isEqualTo(submission.result().newVersion().approvalRuleId());
         assertThat(version.drafterName()).isEqualTo("박사원");
         assertThat(version.drafterDepartmentName()).isEqualTo(DEPARTMENT_NAME);
         assertThat(version.drafterGradeName()).isEqualTo("사원");
@@ -243,9 +246,10 @@ public class DocumentRepositoryTest {
     @WithRegularAccount
     @DisplayName("부서장이 없는 부서의 사원이 상신하면 본인 결재 칸 하나가 CURRENT로, 상신 시각을 도착 시각으로 저장된다.")
     void savesFirstApprovalLineAsCurrent() {
-        Document document = submittedDocument();
+        Submission submission = submittedDocument();
+        Document document = submission.document();
 
-        documentRepository.saveSubmission(document);
+        documentRepository.saveSubmission(document, submission.result());
 
         List<SavedApprovalLine> lines = SavedApprovalLine.findAllByDocument(jdbcTemplate, document.getDocumentId(), 1);
         Long accountId = currentAccountProvider.currentAccountId();
@@ -267,10 +271,11 @@ public class DocumentRepositoryTest {
     @WithRegularAccount
     @DisplayName("상신하는 사이에 다른 곳에서 먼저 저장해 문서 version이 바뀌었으면 DOCUMENT_VERSION_CONFLICT로 거절한다.")
     void rejectsSubmissionWhenVersionChanged() {
-        Document document = submittedDocument();
+        Submission submission = submittedDocument();
+        Document document = submission.document();
         jdbcTemplate.update("UPDATE document SET version = version + 1 WHERE document_id = ?", document.getDocumentId());
 
-        assertThatThrownBy(() -> documentRepository.saveSubmission(document))
+        assertThatThrownBy(() -> documentRepository.saveSubmission(document, submission.result()))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.DOCUMENT_VERSION_CONFLICT);
@@ -568,9 +573,9 @@ public class DocumentRepositoryTest {
     void savesResubmittedDocumentAsNextRound() {
         Document rejected = rejectedDocument();
         int versionBeforeResubmission = rejected.getVersion();
-        resubmit(rejected);
+        SubmissionResult result = resubmit(rejected);
 
-        documentRepository.saveSubmission(rejected);
+        documentRepository.saveSubmission(rejected, result);
 
         long documentId = rejected.getDocumentId();
         SavedDocument saved = SavedDocument.findById(jdbcTemplate, documentId);
@@ -751,14 +756,16 @@ public class DocumentRepositoryTest {
     }
 
     private Document singleStepDocument() {
-        Document document = submittedDocument();
-        documentRepository.saveSubmission(document);
+        Submission submission = submittedDocument();
+        Document document = submission.document();
+        documentRepository.saveSubmission(document, submission.result());
         return document;
     }
 
     private Document documentWithTwoSteps() {
-        Document document = submittedDocument();
-        documentRepository.saveSubmission(document);
+        Submission submission = submittedDocument();
+        Document document = submission.document();
+        documentRepository.saveSubmission(document, submission.result());
         LocalDateTime now = LocalDateTime.now(clock);
         Long accountId = currentAccountProvider.currentAccountId();
         jdbcTemplate.update("""
@@ -801,7 +808,7 @@ public class DocumentRepositoryTest {
         return documentRepository.findById(document.getDocumentId()).orElseThrow();
     }
 
-    private void resubmit(Document rejected) {
+    private SubmissionResult resubmit(Document rejected) {
         long documentId = rejected.getDocumentId();
         long drafterEmployeeId = rejected.getDrafterEmployeeId();
         SavedDocumentVersion firstVersion = SavedDocumentVersion.findByDocumentAndRound(jdbcTemplate, documentId, 1);
@@ -812,7 +819,7 @@ public class DocumentRepositoryTest {
         ApprovalRule firstRoundRule = new ApprovalRule(firstVersion.approvalRuleId(), RuleConditionType.NONE, null, null,
                 DepartmentType.TEAM);
         long departmentId = rejected.getDraftDepartmentId();
-        rejected.resubmit(formVersion, firstRoundRule, affiliation(drafterEmployeeId, departmentId),
+        return rejected.resubmit(formVersion, firstRoundRule, affiliation(drafterEmployeeId, departmentId),
                 selfApprovalLine(drafterEmployeeId, departmentId), SESSION_LOGIN_HISTORY_ID, LocalDateTime.now(clock));
     }
 
@@ -861,7 +868,7 @@ public class DocumentRepositoryTest {
                 LocalDateTime.class, documentId, step);
     }
 
-    private Document submittedDocument() {
+    private Submission submittedDocument() {
         Long formId = jdbcTemplate.queryForObject(
                 "SELECT form_id FROM form WHERE form_code = ?", Long.class, FORM_CODE
         );
@@ -875,9 +882,10 @@ public class DocumentRepositoryTest {
                 Document.draft(formVersion, drafterEmployeeId, "휴가 신청", BODY_WITH_QUOTES, true, LocalDateTime.now(clock)));
 
         Document document = documentRepository.findById(documentId).orElseThrow();
-        document.submit(formVersion, noneRule(formId), affiliation(drafterEmployeeId, departmentId),
-                selfApprovalLine(drafterEmployeeId, departmentId), SESSION_LOGIN_HISTORY_ID, LocalDateTime.now(clock));
-        return document;
+        SubmissionResult result = document.submit(formVersion, noneRule(formId),
+                affiliation(drafterEmployeeId, departmentId), selfApprovalLine(drafterEmployeeId, departmentId),
+                SESSION_LOGIN_HISTORY_ID, LocalDateTime.now(clock));
+        return new Submission(document, result);
     }
 
     private ApprovalRule noneRule(long formId) {
@@ -921,5 +929,8 @@ public class DocumentRepositoryTest {
                                                access_basis_type, created_at, created_by)
                 VALUES (?, 1, 'NORMAL', 'VIEW', 'DRAFTER', ?, ?)
                 """, documentId, viewedAt, accountId);
+    }
+
+    private record Submission(Document document, SubmissionResult result) {
     }
 }
