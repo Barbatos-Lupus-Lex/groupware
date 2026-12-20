@@ -23,23 +23,26 @@ class DocumentHistoryInsert {
     private LocalDateTime createdAt;
     private Long createdBy;
 
-    DocumentHistoryInsert(DocumentVersionInsert documentVersion, DocumentHistory documentHistory) {
-        this(documentVersion.getDocumentId(), documentVersion.getSubmissionRound(), null,
+    static DocumentHistoryInsert submission(DocumentVersionInsert documentVersion, DocumentHistory documentHistory) {
+        return new DocumentHistoryInsert(documentVersion.getDocumentId(), documentVersion.getSubmissionRound(), null,
                 documentHistory.documentEventType(), documentHistory.reason(),
                 documentHistory.businessActorEmployeeId(), documentHistory.sessionLoginHistoryId(),
                 documentVersion.getContentHash());
     }
 
-    DocumentHistoryInsert(long documentId, int submissionRound, DocumentHistory documentHistory) {
-        this(documentId, submissionRound, null, documentHistory.documentEventType(), documentHistory.reason(),
-                documentHistory.businessActorEmployeeId(), documentHistory.sessionLoginHistoryId(), null);
+    static DocumentHistoryInsert documentEvent(long documentId, int submissionRound, DocumentHistory documentHistory) {
+        return new DocumentHistoryInsert(documentId, submissionRound, null, documentHistory.documentEventType(),
+                documentHistory.reason(), documentHistory.businessActorEmployeeId(),
+                documentHistory.sessionLoginHistoryId(), null);
     }
 
-    DocumentHistoryInsert(long documentId, int submissionRound, ApprovalHistory approvalHistory,
-                          String versionContentHash) {
-        this(documentId, submissionRound, approvalHistory.step(), approvalHistory.documentEventType(), null,
-                approvalHistory.businessActorEmployeeId(), approvalHistory.sessionLoginHistoryId(),
-                versionContentHash);
+    static DocumentHistoryInsert approval(long documentId,
+                                          int submissionRound,
+                                          ApprovalHistory approvalHistory,
+                                          String versionContentHash) {
+        return new DocumentHistoryInsert(documentId, submissionRound, approvalHistory.step(),
+                approvalHistory.documentEventType(), null, approvalHistory.businessActorEmployeeId(),
+                approvalHistory.sessionLoginHistoryId(), versionContentHash);
     }
 
     private DocumentHistoryInsert(long documentId,
