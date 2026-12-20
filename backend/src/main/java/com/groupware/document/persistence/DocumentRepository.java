@@ -32,19 +32,19 @@ public class DocumentRepository {
     }
 
     // 문서 레코드에 락을 건다.
-    public Optional<Document> findById(long documentId) {
+    public Optional<Document> findByIdForUpdate(long documentId) {
         return documentMapper.findById(documentId)
                 .map(row -> toDocument(row));
     }
 
-    public Optional<Document> findForApproval(long documentId) {
+    public Optional<Document> findWithCurrentRoundForUpdate(long documentId) {
         return documentMapper.findById(documentId)
                 .map(row -> toDocumentWithCurrentRoundSteps(row));
     }
 
     // 보기용으로 문서 찾기
     // 열람 근거(기안자인지, 결재선에 있는지, 대결자인지)로써 사용되며, 결재 가능 여부, 회수 가능 여부를 결정하는 데 쓴다.
-    public Optional<Document> findForView(long documentId) {
+    public Optional<Document> findWithCurrentRound(long documentId) {
         return documentMapper.findForView(documentId)
                 .map(row -> toDocumentWithCurrentRoundSteps(row));
     }

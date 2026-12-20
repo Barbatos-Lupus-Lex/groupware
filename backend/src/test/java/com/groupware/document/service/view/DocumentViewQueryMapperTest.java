@@ -181,7 +181,7 @@ public class DocumentViewQueryMapperTest {
                 VALUES (?, 1, 2, '경영지원실', 'OFFICE', '실장', 'WAITING', ?, ?, 'HEAD', ?, ?, ?, ?)
                 """, submitted.getDocumentId(), submitted.getDrafterEmployeeId(), submitted.getDrafterEmployeeId(),
                 now, accountId, now, accountId);
-        Document document = documentRepository.findForApproval(submitted.getDocumentId()).orElseThrow();
+        Document document = documentRepository.findWithCurrentRoundForUpdate(submitted.getDocumentId()).orElseThrow();
         documentRepository.saveRejection(document, reject(document, LocalDateTime.now(clock)));
         return document;
     }
@@ -231,7 +231,7 @@ public class DocumentViewQueryMapperTest {
         Long documentId = documentRepository.save(
                 Document.draft(formVersion, drafterEmployeeId, "휴가 신청", BODY_WITH_QUOTES, true, LocalDateTime.now(clock)));
 
-        Document document = documentRepository.findById(documentId).orElseThrow();
+        Document document = documentRepository.findByIdForUpdate(documentId).orElseThrow();
         SubmissionResult result = document.submit(formVersion, noneRule(formVersion.formId()),
                 affiliation(drafterEmployeeId, departmentId), selfApprovalLine(drafterEmployeeId, departmentId),
                 SESSION_LOGIN_HISTORY_ID, LocalDateTime.now(clock));

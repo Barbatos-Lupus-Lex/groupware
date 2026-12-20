@@ -141,7 +141,7 @@ class DocumentApproveWithdrawRaceTest {
         doAnswer(invocation -> {
             waitAtStartLine();
             return invocation.callRealMethod();
-        }).when(documentRepository).findForApproval(anyLong());
+        }).when(documentRepository).findWithCurrentRoundForUpdate(anyLong());
     }
 
     @AfterEach

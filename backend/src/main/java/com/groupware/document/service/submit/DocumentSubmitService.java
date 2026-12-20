@@ -76,7 +76,7 @@ public class DocumentSubmitService {
     }
 
     private Document getDocument(long documentId) {
-        return documentRepository.findById(documentId)
+        return documentRepository.findByIdForUpdate(documentId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.DOCUMENT_NOT_FOUND));
     }
 
