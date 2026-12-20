@@ -35,7 +35,7 @@ public class DocumentWithdrawService {
     }
 
     private Document getDocument(long documentId) {
-        return documentRepository.findForApproval(documentId)
+        return documentRepository.findWithCurrentRoundForUpdate(documentId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.DOCUMENT_NOT_FOUND));
     }
 

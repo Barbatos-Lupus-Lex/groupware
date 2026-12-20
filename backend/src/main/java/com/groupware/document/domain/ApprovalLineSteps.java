@@ -12,6 +12,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.IntStream;
 
 public final class ApprovalLineSteps {
 
@@ -22,12 +23,21 @@ public final class ApprovalLineSteps {
         this.steps = steps.stream()
                 .sorted(Comparator.comparingInt(step -> step.getStep()))
                 .toList();
+        boolean numberedFromOne = IntStream.range(0, this.steps.size())
+                .allMatch(index -> this.steps.get(index).getStep() == index + 1);
+        if (!numberedFromOne) {
+            throw new IllegalArgumentException("결재 칸 번호는 1부터 빠짐없이 이어져야 합니다.");
+        }
         long currentCount = this.steps.stream()
                 .filter(step -> step.isCurrent())
                 .count();
         if (currentCount > 1) {
             throw new IllegalArgumentException("지금 차례인 결재 칸은 하나뿐이어야 합니다.");
         }
+    }
+
+    boolean isEmpty() {
+        return steps.isEmpty();
     }
 
     boolean approverIncludes(long employeeId) {

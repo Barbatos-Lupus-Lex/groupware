@@ -45,10 +45,6 @@ public class Document {
     private boolean urgent;
     private LocalDateTime workingSavedAt;
 
-    private List<ApprovalLineStep> approvalLineSteps = List.of();
-    private DocumentVersion newVersion;
-    private DocumentHistory newHistory;
-
     private final ApprovalLineSteps currentRoundSteps;
 
     //insert 직전에 AuditColumnInterceptor가 채운다. 생성자에서 정하지 않으므로 final이 아니다
@@ -57,37 +53,21 @@ public class Document {
     private LocalDateTime updatedAt;
     private Long updatedBy;
 
-    private Document(
-            Long documentId,
-            DocumentStatus status,
-            long formVersionId,
-            String title,
-            long drafterEmployeeId,
-            String disclosureScopeType,
-            boolean urgent,
-            String body,
-            LocalDateTime workingSavedAt,
-            int version,
-            Integer submissionRound,
-            Long draftDepartmentId,
-            Long managingDepartmentId,
-            LocalDateTime lastSubmittedAt,
-            ApprovalLineSteps currentRoundSteps
-    ) {
-        this.documentId = documentId;
-        this.status = Objects.requireNonNull(status);
-        this.formVersionId = formVersionId;
-        this.title = Objects.requireNonNull(title);
-        this.drafterEmployeeId = drafterEmployeeId;
-        this.disclosureScopeType = Objects.requireNonNull(disclosureScopeType);
-        this.urgent = urgent;
-        this.body = body;
-        this.workingSavedAt = workingSavedAt;
-        this.version = version;
-        this.submissionRound = submissionRound;
-        this.draftDepartmentId = draftDepartmentId;
-        this.managingDepartmentId = managingDepartmentId;
-        this.lastSubmittedAt = lastSubmittedAt;
+    private Document(DocumentSnapshot snapshot, ApprovalLineSteps currentRoundSteps) {
+        this.documentId = snapshot.documentId();
+        this.status = snapshot.status();
+        this.formVersionId = snapshot.formVersionId();
+        this.title = snapshot.title();
+        this.drafterEmployeeId = snapshot.drafterEmployeeId();
+        this.disclosureScopeType = snapshot.disclosureScopeType();
+        this.urgent = snapshot.urgent();
+        this.body = snapshot.body();
+        this.workingSavedAt = snapshot.workingSavedAt();
+        this.version = snapshot.version();
+        this.submissionRound = snapshot.submissionRound();
+        this.draftDepartmentId = snapshot.draftDepartmentId();
+        this.managingDepartmentId = snapshot.managingDepartmentId();
+        this.lastSubmittedAt = snapshot.lastSubmittedAt();
         this.currentRoundSteps = Objects.requireNonNull(currentRoundSteps, "currentRoundSteps");
         requireWorkingContentWhileDraft();
     }
@@ -98,49 +78,23 @@ public class Document {
                                  String body,
                                  boolean urgent,
                                  LocalDateTime now) {
-        return new Document(null, DocumentStatus.DRAFT, formVersion.formVersionId(), title, drafterEmployeeId,
-                formVersion.disclosureScopeType(), urgent, body, now, 0, null, null, null, null,
-                new ApprovalLineSteps(List.of()));
+        DocumentSnapshot snapshot = new DocumentSnapshot(null, DocumentStatus.DRAFT, formVersion.formVersionId(),
+                title, drafterEmployeeId, formVersion.disclosureScopeType(), urgent, body, now, 0, null, null, null,
+                null);
+        return new Document(snapshot, new ApprovalLineSteps(List.of()));
     }
 
     // DB에서 읽은 값으로 다시 만든다.
-    public static Document restore(Long documentId,
-                                   DocumentStatus status,
-                                   long formVersionId,
-                                   String title,
-                                   long drafterEmployeeId,
-                                   String disclosureScopeType,
-                                   boolean urgent,
-                                   String body,
-                                   LocalDateTime workingSavedAt,
-                                   int version,
-                                   Integer submissionRound,
-                                   Long draftDepartmentId,
-                                   Long managingDepartmentId,
-                                   LocalDateTime lastSubmittedAt) {
-        return restoreWithCurrentRoundSteps(documentId, status, formVersionId, title, drafterEmployeeId,
-                disclosureScopeType, urgent, body, workingSavedAt, version, submissionRound,
-                draftDepartmentId, managingDepartmentId, lastSubmittedAt, new ApprovalLineSteps(List.of()));
+    public static Document restore(DocumentSnapshot snapshot) {
+        return new Document(snapshot, new ApprovalLineSteps(List.of()));
     }
 
-    public static Document restoreWithCurrentRoundSteps(Long documentId,
-                                                        DocumentStatus status,
-                                                        long formVersionId,
-                                                        String title,
-                                                        long drafterEmployeeId,
-                                                        String disclosureScopeType,
-                                                        boolean urgent,
-                                                        String body,
-                                                        LocalDateTime workingSavedAt,
-                                                        int version,
-                                                        Integer submissionRound,
-                                                        Long draftDepartmentId,
-                                                        Long managingDepartmentId,
-                                                        LocalDateTime lastSubmittedAt,
+    public static Document restoreWithCurrentRoundSteps(DocumentSnapshot snapshot,
                                                         ApprovalLineSteps currentRoundSteps) {
-        return new Document(documentId, status, formVersionId, title, drafterEmployeeId,
-                disclosureScopeType, urgent, body, workingSavedAt, version, submissionRound,
-                draftDepartmentId, managingDepartmentId, lastSubmittedAt, currentRoundSteps);
+        if (snapshot.status() == DocumentStatus.IN_PROGRESS && currentRoundSteps.isEmpty()) {
+            throw new IllegalArgumentException("결재 중인 문서는 이번 회차 결재 칸이 있어야 합니다.");
+        }
+        return new Document(snapshot, currentRoundSteps);
     }
 
     public void editDraft(String title, String body, boolean urgent, int expectedVersion, LocalDateTime now) {
@@ -167,47 +121,47 @@ public class Document {
         checkUnchangedRejected(expectedVersion);
     }
 
-    public void submit(CurrentFormVersion latestFormVersion,
-                       ApprovalRule approvalRule,
-                       EmployeeAffiliation drafterAffiliation,
-                       ApprovalLine approvalLine,
-                       long sessionLoginHistoryId,
-                       LocalDateTime submittedAt) {
+    public SubmissionResult submit(CurrentFormVersion latestFormVersion,
+                                   ApprovalRule approvalRule,
+                                   EmployeeAffiliation drafterAffiliation,
+                                   ApprovalLine approvalLine,
+                                   long sessionLoginHistoryId,
+                                   LocalDateTime submittedAt) {
         if (status != DocumentStatus.DRAFT) {
             throw new BusinessException(ErrorCode.DOCUMENT_NOT_DRAFT);
         }
-        startNextRound(latestFormVersion, approvalRule, drafterAffiliation, approvalLine,
+        return startNextRound(latestFormVersion, approvalRule, drafterAffiliation, approvalLine,
                 DocumentEventType.SUBMITTED, sessionLoginHistoryId, submittedAt);
     }
 
-    public void resubmit(CurrentFormVersion latestFormVersion,
-                         ApprovalRule approvalRule,
-                         EmployeeAffiliation drafterAffiliation,
-                         ApprovalLine approvalLine,
-                         long sessionLoginHistoryId,
-                         LocalDateTime resubmittedAt) {
+    public SubmissionResult resubmit(CurrentFormVersion latestFormVersion,
+                                     ApprovalRule approvalRule,
+                                     EmployeeAffiliation drafterAffiliation,
+                                     ApprovalLine approvalLine,
+                                     long sessionLoginHistoryId,
+                                     LocalDateTime resubmittedAt) {
         if (status != DocumentStatus.REJECTED) {
             throw new BusinessException(ErrorCode.DOCUMENT_NOT_REJECTED);
         }
-        startNextRound(latestFormVersion, approvalRule, drafterAffiliation, approvalLine,
+        return startNextRound(latestFormVersion, approvalRule, drafterAffiliation, approvalLine,
                 DocumentEventType.RESUBMITTED, sessionLoginHistoryId, resubmittedAt);
     }
 
-    private void startNextRound(CurrentFormVersion latestFormVersion,
-                                ApprovalRule approvalRule,
-                                EmployeeAffiliation drafterAffiliation,
-                                ApprovalLine approvalLine,
-                                DocumentEventType eventType,
-                                long sessionLoginHistoryId,
-                                LocalDateTime submittedAt) {
+    private SubmissionResult startNextRound(CurrentFormVersion latestFormVersion,
+                                            ApprovalRule approvalRule,
+                                            EmployeeAffiliation drafterAffiliation,
+                                            ApprovalLine approvalLine,
+                                            DocumentEventType eventType,
+                                            long sessionLoginHistoryId,
+                                            LocalDateTime submittedAt) {
         int round = submissionRound == null ? 1 : submissionRound + 1;
         DrafterSignature drafterSignature = new DrafterSignature(drafterAffiliation.employeeName(),
                 drafterAffiliation.departmentName(), drafterAffiliation.gradeName(), drafterAffiliation.dutyTitle());
 
-        this.newVersion = new DocumentVersion(round, latestFormVersion.formVersionId(), body,
+        DocumentVersion newVersion = new DocumentVersion(round, latestFormVersion.formVersionId(), body,
                 DocumentVersion.CURRENT_RENDERER_VERSION, approvalRule.approvalRuleId(), null, drafterSignature);
-        this.approvalLineSteps = approvalLine.toApprovalLineSteps(submittedAt);
-        this.newHistory = new DocumentHistory(eventType, drafterEmployeeId, sessionLoginHistoryId);
+        List<ApprovalLineStep> newSteps = approvalLine.toApprovalLineSteps(submittedAt);
+        DocumentHistory newHistory = new DocumentHistory(eventType, drafterEmployeeId, sessionLoginHistoryId);
 
         this.status = DocumentStatus.IN_PROGRESS;
         this.formVersionId = latestFormVersion.formVersionId();
@@ -220,6 +174,7 @@ public class Document {
         }
         this.body = null;
         this.workingSavedAt = null;
+        return new SubmissionResult(newVersion, newSteps, newHistory);
     }
 
     public Optional<Long> currentApproverEmployeeId() {

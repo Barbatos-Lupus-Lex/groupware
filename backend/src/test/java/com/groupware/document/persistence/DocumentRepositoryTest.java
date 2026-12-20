@@ -137,7 +137,7 @@ public class DocumentRepositoryTest {
         Long documentId = documentRepository.save(
                 Document.draft(formVersion, drafterEmployeeId, "휴가 신청", BODY_WITH_QUOTES, true, LocalDateTime.now(clock)));
 
-        Document found = documentRepository.findById(documentId).orElseThrow();
+        Document found = documentRepository.findByIdForUpdate(documentId).orElseThrow();
 
         assertThat(found.getDocumentId()).isEqualTo(documentId);
         assertThat(found.getStatus()).isEqualTo(DocumentStatus.DRAFT);
@@ -151,7 +151,7 @@ public class DocumentRepositoryTest {
     @Test
     @DisplayName("없는 문서 번호로 잠가 읽으면 빈 값을 돌려준다.")
     void returnsEmptyForUnknownDocument() {
-        assertThat(documentRepository.findById(Long.MAX_VALUE)).isEmpty();
+        assertThat(documentRepository.findByIdForUpdate(Long.MAX_VALUE)).isEmpty();
     }
 
     @Test
@@ -187,9 +187,10 @@ public class DocumentRepositoryTest {
     @WithRegularAccount
     @DisplayName("임시저장 문서를 처음 상신해 저장하면 문서가 IN_PROGRESS, 회차 1이 되고, 기안 부서와 관리 부서가 채워지며, 작업본이 비워지고 version이 1 오른다.")
     void savesSubmittedDocument() {
-        Document document = submittedDocument();
+        Submission submission = submittedDocument();
+        Document document = submission.document();
 
-        documentRepository.saveSubmission(document);
+        documentRepository.saveSubmission(document, submission.result());
 
         SavedDocument saved = SavedDocument.findById(jdbcTemplate, document.getDocumentId());
         assertThat(saved.documentStatus()).isEqualTo("IN_PROGRESS");
@@ -206,9 +207,10 @@ public class DocumentRepositoryTest {
     @WithRegularAccount
     @DisplayName("상신하면 확정본의 내용 해시와 상신 이력의 내용 해시가 같고, 저장된 확정본 글자로 다시 계산해도 같은 값이 나온다.")
     void versionAndHistoryShareContentHash() {
-        Document document = submittedDocument();
+        Submission submission = submittedDocument();
+        Document document = submission.document();
 
-        documentRepository.saveSubmission(document);
+        documentRepository.saveSubmission(document, submission.result());
 
         SavedDocumentVersion version = SavedDocumentVersion.findByDocumentAndRound(jdbcTemplate, document.getDocumentId(), 1);
         SavedDocumentHistory history = SavedDocumentHistory.findByDocumentAndRound(jdbcTemplate, document.getDocumentId(), 1);
@@ -224,14 +226,15 @@ public class DocumentRepositoryTest {
     @WithRegularAccount
     @DisplayName("상신하면 확정본에 작업본과 같은 {\"body\": 본문} 모양의 글자, 렌더러 버전 R1, 상신 때의 기안자 서명이 남는다.")
     void storesVersionContentAndRendererVersion() {
-        Document document = submittedDocument();
+        Submission submission = submittedDocument();
+        Document document = submission.document();
 
-        documentRepository.saveSubmission(document);
+        documentRepository.saveSubmission(document, submission.result());
 
         SavedDocumentVersion version = SavedDocumentVersion.findByDocumentAndRound(jdbcTemplate, document.getDocumentId(), 1);
         assertThat(version.content()).isEqualTo(VERSION_CONTENT);
         assertThat(version.rendererVersion()).isEqualTo("R1");
-        assertThat(version.approvalRuleId()).isEqualTo(document.getNewVersion().approvalRuleId());
+        assertThat(version.approvalRuleId()).isEqualTo(submission.result().newVersion().approvalRuleId());
         assertThat(version.drafterName()).isEqualTo("박사원");
         assertThat(version.drafterDepartmentName()).isEqualTo(DEPARTMENT_NAME);
         assertThat(version.drafterGradeName()).isEqualTo("사원");
@@ -243,9 +246,10 @@ public class DocumentRepositoryTest {
     @WithRegularAccount
     @DisplayName("부서장이 없는 부서의 사원이 상신하면 본인 결재 칸 하나가 CURRENT로, 상신 시각을 도착 시각으로 저장된다.")
     void savesFirstApprovalLineAsCurrent() {
-        Document document = submittedDocument();
+        Submission submission = submittedDocument();
+        Document document = submission.document();
 
-        documentRepository.saveSubmission(document);
+        documentRepository.saveSubmission(document, submission.result());
 
         List<SavedApprovalLine> lines = SavedApprovalLine.findAllByDocument(jdbcTemplate, document.getDocumentId(), 1);
         Long accountId = currentAccountProvider.currentAccountId();
@@ -267,10 +271,11 @@ public class DocumentRepositoryTest {
     @WithRegularAccount
     @DisplayName("상신하는 사이에 다른 곳에서 먼저 저장해 문서 version이 바뀌었으면 DOCUMENT_VERSION_CONFLICT로 거절한다.")
     void rejectsSubmissionWhenVersionChanged() {
-        Document document = submittedDocument();
+        Submission submission = submittedDocument();
+        Document document = submission.document();
         jdbcTemplate.update("UPDATE document SET version = version + 1 WHERE document_id = ?", document.getDocumentId());
 
-        assertThatThrownBy(() -> documentRepository.saveSubmission(document))
+        assertThatThrownBy(() -> documentRepository.saveSubmission(document, submission.result()))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.DOCUMENT_VERSION_CONFLICT);
@@ -287,7 +292,7 @@ public class DocumentRepositoryTest {
         jdbcTemplate.update("UPDATE document SET managing_department_id = ? WHERE document_id = ?",
                 managingDepartmentId, submitted.getDocumentId());
 
-        Document found = documentRepository.findForApproval(submitted.getDocumentId()).orElseThrow();
+        Document found = documentRepository.findWithCurrentRoundForUpdate(submitted.getDocumentId()).orElseThrow();
 
         assertThat(found.getDraftDepartmentId()).isEqualTo(submitted.getDraftDepartmentId());
         assertThat(found.getManagingDepartmentId()).isEqualTo(managingDepartmentId);
@@ -299,7 +304,8 @@ public class DocumentRepositoryTest {
     @WithRegularAccount
     @DisplayName("승인을 저장하면 지금 칸은 처리 정보와 서명이 채워진 APPROVED, 다음 칸은 도착 시각이 채워진 CURRENT가 되고, 칸 차례가 있고 지문이 없는 승인 이력이 남는다.")
     void savesApproval() {
-        Document document = documentRepository.findForApproval(documentWithTwoSteps().getDocumentId()).orElseThrow();
+        Document document = documentRepository.findWithCurrentRoundForUpdate(documentWithTwoSteps().getDocumentId())
+                .orElseThrow();
         long drafterEmployeeId = document.getDrafterEmployeeId();
         LocalDateTime approvedAt = LocalDateTime.now(clock);
         ApprovalResult result = approve(document, approvedAt);
@@ -343,7 +349,8 @@ public class DocumentRepositoryTest {
     @WithRegularAccount
     @DisplayName("이미 처리된 칸의 승인을 다시 저장하면 NOT_APPROVAL_TURN으로 거절한다.")
     void rejectsApprovalOfProcessedStep() {
-        Document document = documentRepository.findForApproval(documentWithTwoSteps().getDocumentId()).orElseThrow();
+        Document document = documentRepository.findWithCurrentRoundForUpdate(documentWithTwoSteps().getDocumentId())
+                .orElseThrow();
         ApprovalResult result = approve(document, LocalDateTime.now(clock));
         documentRepository.saveApproval(document, result);
 
@@ -357,7 +364,8 @@ public class DocumentRepositoryTest {
     @WithRegularAccount
     @DisplayName("승인을 저장한 뒤 결재 칸을 읽으면 처리한 칸에는 실제 처리자가, 다음 칸에는 빈 값이 들어 있다.")
     void readsActualApproverOfProcessedStep() {
-        Document document = documentRepository.findForApproval(documentWithTwoSteps().getDocumentId()).orElseThrow();
+        Document document = documentRepository.findWithCurrentRoundForUpdate(documentWithTwoSteps().getDocumentId())
+                .orElseThrow();
         documentRepository.saveApproval(document, approve(document, LocalDateTime.now(clock)));
 
         List<ApprovalLineRow> rows = approvalLineMapper.findByRound(document.getDocumentId(), 1);
@@ -370,7 +378,8 @@ public class DocumentRepositoryTest {
     @WithRegularAccount
     @DisplayName("마지막 칸의 승인을 저장하면 그 칸이 처리 정보와 서명이 채워진 APPROVED가 되고, 완료 이력은 아직 남지 않는다.")
     void savesApprovedLastStep() {
-        Document document = documentRepository.findForApproval(singleStepDocument().getDocumentId()).orElseThrow();
+        Document document = documentRepository.findWithCurrentRoundForUpdate(singleStepDocument().getDocumentId())
+                .orElseThrow();
         LocalDateTime approvedAt = LocalDateTime.now(clock);
         FinalApproval finalApproval = approveLastStep(document, approvedAt);
 
@@ -393,7 +402,8 @@ public class DocumentRepositoryTest {
     @WithRegularAccount
     @DisplayName("완료를 저장하면 문서가 COMPLETED가 되고, 문서 번호와 완료 시각이 채워지며, version이 1 오른다.")
     void savesCompletedDocument() {
-        Document document = documentRepository.findForApproval(singleStepDocument().getDocumentId()).orElseThrow();
+        Document document = documentRepository.findWithCurrentRoundForUpdate(singleStepDocument().getDocumentId())
+                .orElseThrow();
         LocalDateTime approvedAt = LocalDateTime.now(clock);
         FinalApproval finalApproval = completeWithApprovedStep(document, approvedAt);
 
@@ -415,7 +425,8 @@ public class DocumentRepositoryTest {
     @WithRegularAccount
     @DisplayName("완료를 저장하면 마지막 칸 차례와 이번 회차 확정본의 지문을 가진 FINAL_APPROVED 이력이 남는다.")
     void savesFinalApprovedHistoryWithVersionHash() {
-        Document document = documentRepository.findForApproval(singleStepDocument().getDocumentId()).orElseThrow();
+        Document document = documentRepository.findWithCurrentRoundForUpdate(singleStepDocument().getDocumentId())
+                .orElseThrow();
         FinalApproval finalApproval = completeWithApprovedStep(document, LocalDateTime.now(clock));
 
         documentRepository.saveCompletion(document, finalApproval);
@@ -436,7 +447,8 @@ public class DocumentRepositoryTest {
     @WithRegularAccount
     @DisplayName("완료하지 않은 문서를 완료로 저장하려 하면 IllegalStateException이 나고, 문서 상태와 이력은 그대로다.")
     void rejectsCompletionOfIncompleteDocument() {
-        Document document = documentRepository.findForApproval(singleStepDocument().getDocumentId()).orElseThrow();
+        Document document = documentRepository.findWithCurrentRoundForUpdate(singleStepDocument().getDocumentId())
+                .orElseThrow();
         FinalApproval finalApproval = approveLastStep(document, LocalDateTime.now(clock));
 
         assertThatThrownBy(() -> documentRepository.saveCompletion(document, finalApproval))
@@ -450,7 +462,8 @@ public class DocumentRepositoryTest {
     @WithRegularAccount
     @DisplayName("반려를 저장하면 지금 칸은 사유와 서명이 채워진 REJECTED, 기다리던 칸은 처리 정보 없는 STOPPED가 되고, 칸 차례가 있고 지문이 없는 반려 이력이 남는다.")
     void savesRejectedAndStoppedSteps() {
-        Document document = documentRepository.findForApproval(documentWithTwoSteps().getDocumentId()).orElseThrow();
+        Document document = documentRepository.findWithCurrentRoundForUpdate(documentWithTwoSteps().getDocumentId())
+                .orElseThrow();
         long drafterEmployeeId = document.getDrafterEmployeeId();
         LocalDateTime rejectedAt = LocalDateTime.now(clock);
         RejectionResult result = reject(document, rejectedAt);
@@ -495,7 +508,8 @@ public class DocumentRepositoryTest {
     @WithRegularAccount
     @DisplayName("반려를 저장하면 문서는 REJECTED가 되고, 이번 회차 확정본의 본문이 작업본으로 복사되며, 작업본 저장 시각은 반려 시각이고 version이 1 오른다.")
     void savesRejectedDocumentWithCopiedWorkingContent() {
-        Document document = documentRepository.findForApproval(documentWithTwoSteps().getDocumentId()).orElseThrow();
+        Document document = documentRepository.findWithCurrentRoundForUpdate(documentWithTwoSteps().getDocumentId())
+                .orElseThrow();
         LocalDateTime rejectedAt = LocalDateTime.now(clock);
         RejectionResult result = reject(document, rejectedAt);
 
@@ -508,7 +522,7 @@ public class DocumentRepositoryTest {
         assertThat(saved.workingContent()).isEqualTo(version.content());
         assertThat(saved.workingSavedAt()).isEqualTo(rejectedAt);
         assertThat(saved.version()).isEqualTo(document.getVersion() + 1);
-        assertThat(documentRepository.findById(document.getDocumentId()).orElseThrow().getBody())
+        assertThat(documentRepository.findByIdForUpdate(document.getDocumentId()).orElseThrow().getBody())
                 .isEqualTo(BODY_WITH_QUOTES);
     }
 
@@ -516,7 +530,8 @@ public class DocumentRepositoryTest {
     @WithRegularAccount
     @DisplayName("반려를 저장하는 사이에 문서 version이 바뀌었으면 DOCUMENT_VERSION_CONFLICT로 거절한다.")
     void rejectsRejectionWhenVersionChanged() {
-        Document document = documentRepository.findForApproval(documentWithTwoSteps().getDocumentId()).orElseThrow();
+        Document document = documentRepository.findWithCurrentRoundForUpdate(documentWithTwoSteps().getDocumentId())
+                .orElseThrow();
         RejectionResult result = reject(document, LocalDateTime.now(clock));
         jdbcTemplate.update("UPDATE document SET version = version + 1 WHERE document_id = ?", document.getDocumentId());
 
@@ -530,11 +545,11 @@ public class DocumentRepositoryTest {
     @WithRegularAccount
     @DisplayName("반려하지 않은 문서를 반려로 저장하려 하면 IllegalStateException이 나고, 문서 상태와 이력은 그대로다.")
     void rejectsSavingDocumentThatIsNotRejected() {
-        Document rejectedDocument = documentRepository.findForApproval(documentWithTwoSteps().getDocumentId())
-                .orElseThrow();
+        Document rejectedDocument = documentRepository.findWithCurrentRoundForUpdate(
+                documentWithTwoSteps().getDocumentId()).orElseThrow();
         RejectionResult result = reject(rejectedDocument, LocalDateTime.now(clock));
-        Document inProgressDocument = documentRepository.findForApproval(documentWithTwoSteps().getDocumentId())
-                .orElseThrow();
+        Document inProgressDocument = documentRepository.findWithCurrentRoundForUpdate(
+                documentWithTwoSteps().getDocumentId()).orElseThrow();
 
         assertThatThrownBy(() -> documentRepository.saveRejection(inProgressDocument, result))
                 .isInstanceOf(IllegalStateException.class);
@@ -558,7 +573,7 @@ public class DocumentRepositoryTest {
         assertThat(saved.workingSavedAt()).isEqualTo(editedAt);
         assertThat(newVersion).isEqualTo(rejected.getVersion() + 1);
         assertThat(saved.version()).isEqualTo(newVersion);
-        assertThat(documentRepository.findById(rejected.getDocumentId()).orElseThrow().getBody())
+        assertThat(documentRepository.findByIdForUpdate(rejected.getDocumentId()).orElseThrow().getBody())
                 .isEqualTo("고친 본문");
     }
 
@@ -568,9 +583,9 @@ public class DocumentRepositoryTest {
     void savesResubmittedDocumentAsNextRound() {
         Document rejected = rejectedDocument();
         int versionBeforeResubmission = rejected.getVersion();
-        resubmit(rejected);
+        SubmissionResult result = resubmit(rejected);
 
-        documentRepository.saveSubmission(rejected);
+        documentRepository.saveSubmission(rejected, result);
 
         long documentId = rejected.getDocumentId();
         SavedDocument saved = SavedDocument.findById(jdbcTemplate, documentId);
@@ -597,7 +612,8 @@ public class DocumentRepositoryTest {
     @WithRegularAccount
     @DisplayName("회수를 저장하면 차례 칸과 기다리던 칸이 모두 STOPPED가 되고(도착 시각은 그대로), 칸 차례와 지문이 없고 사유가 있는 회수 이력이 남는다.")
     void savesWithdrawnSteps() {
-        Document document = documentRepository.findForApproval(documentWithTwoSteps().getDocumentId()).orElseThrow();
+        Document document = documentRepository.findWithCurrentRoundForUpdate(documentWithTwoSteps().getDocumentId())
+                .orElseThrow();
         long drafterEmployeeId = document.getDrafterEmployeeId();
         LocalDateTime arrivedAt = lineTime("arrived_at", document.getDocumentId(), 1);
         WithdrawalResult result = withdraw(document, WITHDRAWAL_REASON, LocalDateTime.now(clock));
@@ -628,7 +644,8 @@ public class DocumentRepositoryTest {
     @WithRegularAccount
     @DisplayName("회수를 저장하면 문서는 DRAFT가 되고, 이번 회차 확정본의 본문이 작업본으로 복사되며, 작업본 저장 시각은 회수 시각이고 version이 1 오르며, 다시 읽으면 회차가 남은 임시저장으로 되살아난다.")
     void savesWithdrawnDocumentWithCopiedWorkingContent() {
-        Document document = documentRepository.findForApproval(documentWithTwoSteps().getDocumentId()).orElseThrow();
+        Document document = documentRepository.findWithCurrentRoundForUpdate(documentWithTwoSteps().getDocumentId())
+                .orElseThrow();
         LocalDateTime withdrawnAt = LocalDateTime.now(clock);
         WithdrawalResult result = withdraw(document, WITHDRAWAL_REASON, withdrawnAt);
 
@@ -641,7 +658,7 @@ public class DocumentRepositoryTest {
         assertThat(saved.workingContent()).isEqualTo(version.content());
         assertThat(saved.workingSavedAt()).isEqualTo(withdrawnAt);
         assertThat(saved.version()).isEqualTo(document.getVersion() + 1);
-        Document reloaded = documentRepository.findById(document.getDocumentId()).orElseThrow();
+        Document reloaded = documentRepository.findByIdForUpdate(document.getDocumentId()).orElseThrow();
         assertThat(reloaded.getStatus()).isEqualTo(DocumentStatus.DRAFT);
         assertThat(reloaded.getSubmissionRound()).isEqualTo(1);
         assertThat(reloaded.getBody()).isEqualTo(BODY_WITH_QUOTES);
@@ -651,7 +668,8 @@ public class DocumentRepositoryTest {
     @WithRegularAccount
     @DisplayName("사유 없이 회수를 저장하면 회수 이력의 사유는 NULL이다.")
     void savesWithdrawalWithoutReason() {
-        Document document = documentRepository.findForApproval(documentWithTwoSteps().getDocumentId()).orElseThrow();
+        Document document = documentRepository.findWithCurrentRoundForUpdate(documentWithTwoSteps().getDocumentId())
+                .orElseThrow();
         WithdrawalResult result = withdraw(document, null, LocalDateTime.now(clock));
 
         documentRepository.saveWithdrawal(document, result);
@@ -667,7 +685,8 @@ public class DocumentRepositoryTest {
     @WithRegularAccount
     @DisplayName("회수를 저장하는 사이에 문서 version이 바뀌었으면 DOCUMENT_VERSION_CONFLICT로 거절한다.")
     void rejectsWithdrawalWhenVersionChanged() {
-        Document document = documentRepository.findForApproval(documentWithTwoSteps().getDocumentId()).orElseThrow();
+        Document document = documentRepository.findWithCurrentRoundForUpdate(documentWithTwoSteps().getDocumentId())
+                .orElseThrow();
         WithdrawalResult result = withdraw(document, null, LocalDateTime.now(clock));
         jdbcTemplate.update("UPDATE document SET version = version + 1 WHERE document_id = ?", document.getDocumentId());
 
@@ -681,11 +700,11 @@ public class DocumentRepositoryTest {
     @WithRegularAccount
     @DisplayName("회수하지 않은 문서를 회수로 저장하려 하면 IllegalStateException이 나고, 문서 상태와 이력은 그대로다.")
     void rejectsSavingDocumentThatIsNotWithdrawn() {
-        Document withdrawnDocument = documentRepository.findForApproval(documentWithTwoSteps().getDocumentId())
-                .orElseThrow();
+        Document withdrawnDocument = documentRepository.findWithCurrentRoundForUpdate(
+                documentWithTwoSteps().getDocumentId()).orElseThrow();
         WithdrawalResult result = withdraw(withdrawnDocument, null, LocalDateTime.now(clock));
-        Document inProgressDocument = documentRepository.findForApproval(documentWithTwoSteps().getDocumentId())
-                .orElseThrow();
+        Document inProgressDocument = documentRepository.findWithCurrentRoundForUpdate(
+                documentWithTwoSteps().getDocumentId()).orElseThrow();
 
         assertThatThrownBy(() -> documentRepository.saveWithdrawal(inProgressDocument, result))
                 .isInstanceOf(IllegalStateException.class);
@@ -700,12 +719,12 @@ public class DocumentRepositoryTest {
     void findsDocumentForView() {
         Document submitted = documentWithTwoSteps();
 
-        Document found = documentRepository.findForView(submitted.getDocumentId()).orElseThrow();
+        Document found = documentRepository.findWithCurrentRound(submitted.getDocumentId()).orElseThrow();
 
         assertThat(found.getStatus()).isEqualTo(DocumentStatus.IN_PROGRESS);
         assertThat(found.getSubmissionRound()).isEqualTo(1);
         assertThat(found.currentApproverEmployeeId()).isEqualTo(Optional.of(submitted.getDrafterEmployeeId()));
-        assertThat(documentRepository.findForView(Long.MAX_VALUE)).isEmpty();
+        assertThat(documentRepository.findWithCurrentRound(Long.MAX_VALUE)).isEmpty();
     }
 
     @Test
@@ -751,14 +770,16 @@ public class DocumentRepositoryTest {
     }
 
     private Document singleStepDocument() {
-        Document document = submittedDocument();
-        documentRepository.saveSubmission(document);
+        Submission submission = submittedDocument();
+        Document document = submission.document();
+        documentRepository.saveSubmission(document, submission.result());
         return document;
     }
 
     private Document documentWithTwoSteps() {
-        Document document = submittedDocument();
-        documentRepository.saveSubmission(document);
+        Submission submission = submittedDocument();
+        Document document = submission.document();
+        documentRepository.saveSubmission(document, submission.result());
         LocalDateTime now = LocalDateTime.now(clock);
         Long accountId = currentAccountProvider.currentAccountId();
         jdbcTemplate.update("""
@@ -796,12 +817,13 @@ public class DocumentRepositoryTest {
     }
 
     private Document rejectedDocument() {
-        Document document = documentRepository.findForApproval(documentWithTwoSteps().getDocumentId()).orElseThrow();
+        Document document = documentRepository.findWithCurrentRoundForUpdate(documentWithTwoSteps().getDocumentId())
+                .orElseThrow();
         documentRepository.saveRejection(document, reject(document, LocalDateTime.now(clock)));
-        return documentRepository.findById(document.getDocumentId()).orElseThrow();
+        return documentRepository.findByIdForUpdate(document.getDocumentId()).orElseThrow();
     }
 
-    private void resubmit(Document rejected) {
+    private SubmissionResult resubmit(Document rejected) {
         long documentId = rejected.getDocumentId();
         long drafterEmployeeId = rejected.getDrafterEmployeeId();
         SavedDocumentVersion firstVersion = SavedDocumentVersion.findByDocumentAndRound(jdbcTemplate, documentId, 1);
@@ -812,7 +834,7 @@ public class DocumentRepositoryTest {
         ApprovalRule firstRoundRule = new ApprovalRule(firstVersion.approvalRuleId(), RuleConditionType.NONE, null, null,
                 DepartmentType.TEAM);
         long departmentId = rejected.getDraftDepartmentId();
-        rejected.resubmit(formVersion, firstRoundRule, affiliation(drafterEmployeeId, departmentId),
+        return rejected.resubmit(formVersion, firstRoundRule, affiliation(drafterEmployeeId, departmentId),
                 selfApprovalLine(drafterEmployeeId, departmentId), SESSION_LOGIN_HISTORY_ID, LocalDateTime.now(clock));
     }
 
@@ -861,7 +883,7 @@ public class DocumentRepositoryTest {
                 LocalDateTime.class, documentId, step);
     }
 
-    private Document submittedDocument() {
+    private Submission submittedDocument() {
         Long formId = jdbcTemplate.queryForObject(
                 "SELECT form_id FROM form WHERE form_code = ?", Long.class, FORM_CODE
         );
@@ -874,10 +896,11 @@ public class DocumentRepositoryTest {
         Long documentId = documentRepository.save(
                 Document.draft(formVersion, drafterEmployeeId, "휴가 신청", BODY_WITH_QUOTES, true, LocalDateTime.now(clock)));
 
-        Document document = documentRepository.findById(documentId).orElseThrow();
-        document.submit(formVersion, noneRule(formId), affiliation(drafterEmployeeId, departmentId),
-                selfApprovalLine(drafterEmployeeId, departmentId), SESSION_LOGIN_HISTORY_ID, LocalDateTime.now(clock));
-        return document;
+        Document document = documentRepository.findByIdForUpdate(documentId).orElseThrow();
+        SubmissionResult result = document.submit(formVersion, noneRule(formId),
+                affiliation(drafterEmployeeId, departmentId), selfApprovalLine(drafterEmployeeId, departmentId),
+                SESSION_LOGIN_HISTORY_ID, LocalDateTime.now(clock));
+        return new Submission(document, result);
     }
 
     private ApprovalRule noneRule(long formId) {
@@ -921,5 +944,8 @@ public class DocumentRepositoryTest {
                                                access_basis_type, created_at, created_by)
                 VALUES (?, 1, 'NORMAL', 'VIEW', 'DRAFTER', ?, ?)
                 """, documentId, viewedAt, accountId);
+    }
+
+    private record Submission(Document document, SubmissionResult result) {
     }
 }

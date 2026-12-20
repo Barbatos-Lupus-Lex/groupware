@@ -143,8 +143,9 @@ public class DocumentApprovalTest {
     @Test
     @DisplayName("완료된 문서는 결재선의 이실장이 눌러도 DOCUMENT_NOT_IN_PROGRESS로 거절하고, 대결 배정을 찾을 결재자도 없다.")
     void completedDocumentCannotBeApproved() {
-        Document document = Document.restoreWithCurrentRoundSteps(7L, DocumentStatus.COMPLETED, 1L, "출장 신청",
-                DRAFTER_ID, "DEPARTMENT", false, null, null, 6, 1, DEPARTMENT_ID, DEPARTMENT_ID, SUBMITTED_AT,
+        Document document = Document.restoreWithCurrentRoundSteps(new DocumentSnapshot(
+                        7L, DocumentStatus.COMPLETED, 1L, "출장 신청",
+                        DRAFTER_ID, "DEPARTMENT", false, null, null, 6, 1, DEPARTMENT_ID, DEPARTMENT_ID, SUBMITTED_AT),
                 new ApprovalLineSteps(List.of(
                         ApprovalLineStep.restore(KIM_SEAT, ApprovalLineStatus.APPROVED, SUBMITTED_AT),
                         ApprovalLineStep.restore(LEE_SEAT, ApprovalLineStatus.APPROVED, FIRST_APPROVED_AT),
@@ -182,8 +183,9 @@ public class DocumentApprovalTest {
     @Test
     @DisplayName("결재 중이 아닌 문서에 승인을 부르면 DOCUMENT_NOT_IN_PROGRESS로 거절한다.")
     void approveOnNotInProgressDocumentIsRejected() {
-        Document document = Document.restoreWithCurrentRoundSteps(7L, DocumentStatus.COMPLETED, 1L, "출장 신청",
-                DRAFTER_ID, "DEPARTMENT", false, null, null, 6, 1, DEPARTMENT_ID, DEPARTMENT_ID, SUBMITTED_AT,
+        Document document = Document.restoreWithCurrentRoundSteps(new DocumentSnapshot(
+                        7L, DocumentStatus.COMPLETED, 1L, "출장 신청",
+                        DRAFTER_ID, "DEPARTMENT", false, null, null, 6, 1, DEPARTMENT_ID, DEPARTMENT_ID, SUBMITTED_AT),
                 new ApprovalLineSteps(List.of()));
 
         ApprovalProcess process = new ApprovalProcess(LEE_OFFICE_HEAD_ID, ApprovalProcessType.SELF, APPROVED_AT,
@@ -313,8 +315,9 @@ public class DocumentApprovalTest {
     @Test
     @DisplayName("결재 중이 아닌 문서에 반려를 부르면 DOCUMENT_NOT_IN_PROGRESS로 거절하고, 문서 상태는 그대로다.")
     void rejectOnNotInProgressDocumentIsRefused() {
-        Document document = Document.restoreWithCurrentRoundSteps(7L, DocumentStatus.COMPLETED, 1L, "출장 신청",
-                DRAFTER_ID, "DEPARTMENT", false, null, null, 6, 1, DEPARTMENT_ID, DEPARTMENT_ID, SUBMITTED_AT,
+        Document document = Document.restoreWithCurrentRoundSteps(new DocumentSnapshot(
+                        7L, DocumentStatus.COMPLETED, 1L, "출장 신청",
+                        DRAFTER_ID, "DEPARTMENT", false, null, null, 6, 1, DEPARTMENT_ID, DEPARTMENT_ID, SUBMITTED_AT),
                 new ApprovalLineSteps(List.of()));
         ApprovalProcess process = new ApprovalProcess(LEE_OFFICE_HEAD_ID, ApprovalProcessType.SELF, REJECTED_AT,
                 REJECTION_REASON, LEE_SIGNATURE);
@@ -340,6 +343,15 @@ public class DocumentApprovalTest {
                 .isEqualTo(ErrorCode.NOT_APPROVAL_TURN);
     }
 
+    @Test
+    @DisplayName("결재 중인 문서를 이번 회차 결재 칸 없이 복원하면 IllegalArgumentException으로 막는다.")
+    void inProgressDocumentRequiresCurrentRoundSteps() {
+        ApprovalLineSteps noSteps = new ApprovalLineSteps(List.of());
+
+        assertThatThrownBy(() -> inProgressDocument(1, noSteps))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
     private ApprovalProcess jungProcess(LocalDateTime approvedAt) {
         return new ApprovalProcess(JUNG_DIVISION_HEAD_ID, ApprovalProcessType.SELF, approvedAt, null,
                 new ApproverSignature("정본부장", "경영본부", "전무", "본부장"));
@@ -353,9 +365,10 @@ public class DocumentApprovalTest {
     }
 
     private Document inProgressDocument(int submissionRound, ApprovalLineSteps steps) {
-        return Document.restoreWithCurrentRoundSteps(7L, DocumentStatus.IN_PROGRESS, 1L, "출장 신청",
+        return Document.restoreWithCurrentRoundSteps(new DocumentSnapshot(
+                7L, DocumentStatus.IN_PROGRESS, 1L, "출장 신청",
                 DRAFTER_ID, "DEPARTMENT", false, null, null, 4, submissionRound, DEPARTMENT_ID, DEPARTMENT_ID,
-                SUBMITTED_AT, steps);
+                SUBMITTED_AT), steps);
     }
 
     private ApprovalLineSteps steps(ApprovalStep currentSeat) {

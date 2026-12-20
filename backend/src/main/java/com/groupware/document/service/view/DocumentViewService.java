@@ -46,7 +46,7 @@ public class DocumentViewService {
     }
 
     private Document getDocument(long documentId) {
-        return documentRepository.findForView(documentId)
+        return documentRepository.findWithCurrentRound(documentId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.DOCUMENT_NOT_FOUND));
     }
 

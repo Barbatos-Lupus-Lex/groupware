@@ -86,8 +86,9 @@ class DocumentWithdrawalTest {
     @Test
     @DisplayName("관계없는 최사원이 완료된 문서에 회수를 불러도 상태 검사보다 기안자 검사가 먼저라 DOCUMENT_NOT_FOUND다.")
     void unrelatedEmployeeGetsNotFoundBeforeStateCheck() {
-        Document document = Document.restoreWithCurrentRoundSteps(7L, DocumentStatus.COMPLETED, 1L, "출장 신청",
-                DRAFTER_ID, "DEPARTMENT", false, null, null, 6, 1, DEPARTMENT_ID, DEPARTMENT_ID, SUBMITTED_AT,
+        Document document = Document.restoreWithCurrentRoundSteps(new DocumentSnapshot(
+                        7L, DocumentStatus.COMPLETED, 1L, "출장 신청",
+                        DRAFTER_ID, "DEPARTMENT", false, null, null, 6, 1, DEPARTMENT_ID, DEPARTMENT_ID, SUBMITTED_AT),
                 new ApprovalLineSteps(List.of()));
 
         assertThatThrownBy(() -> document.withdraw(
@@ -130,12 +131,13 @@ class DocumentWithdrawalTest {
     @Test
     @DisplayName("이미 회수되어 임시저장이 된 문서를 다시 회수하면 DOCUMENT_NOT_IN_PROGRESS로 거절한다.")
     void withdrawnDocumentCannotBeWithdrawnAgain() {
-        Document document = Document.restoreWithCurrentRoundSteps(7L, DocumentStatus.DRAFT, 1L, "출장 신청",
+        Document document = Document.restoreWithCurrentRoundSteps(new DocumentSnapshot(
+                7L, DocumentStatus.DRAFT, 1L, "출장 신청",
                 DRAFTER_ID, "DEPARTMENT", false, "{}", WITHDRAWN_AT, 5, 1, DEPARTMENT_ID, DEPARTMENT_ID,
-                SUBMITTED_AT, new ApprovalLineSteps(List.of(
-                        ApprovalLineStep.restore(KIM_SEAT, ApprovalLineStatus.STOPPED, SUBMITTED_AT),
-                        ApprovalLineStep.restore(LEE_SEAT, ApprovalLineStatus.STOPPED, null),
-                        ApprovalLineStep.restore(JUNG_SEAT, ApprovalLineStatus.STOPPED, null))));
+                SUBMITTED_AT), new ApprovalLineSteps(List.of(
+                ApprovalLineStep.restore(KIM_SEAT, ApprovalLineStatus.STOPPED, SUBMITTED_AT),
+                ApprovalLineStep.restore(LEE_SEAT, ApprovalLineStatus.STOPPED, null),
+                ApprovalLineStep.restore(JUNG_SEAT, ApprovalLineStatus.STOPPED, null))));
 
         assertThatThrownBy(() -> document.withdraw(
                 new Withdrawal(DRAFTER_ID, 1, null, WITHDRAWN_AT), SESSION_LOGIN_HISTORY_ID))
@@ -147,13 +149,14 @@ class DocumentWithdrawalTest {
     @Test
     @DisplayName("반려된 문서는 회수할 수 없어 DOCUMENT_NOT_IN_PROGRESS로 거절한다.")
     void rejectedDocumentCannotBeWithdrawn() {
-        Document document = Document.restoreWithCurrentRoundSteps(7L, DocumentStatus.REJECTED, 1L, "출장 신청",
+        Document document = Document.restoreWithCurrentRoundSteps(new DocumentSnapshot(
+                7L, DocumentStatus.REJECTED, 1L, "출장 신청",
                 DRAFTER_ID, "DEPARTMENT", false, "{}", APPROVED_AT, 5, 1, DEPARTMENT_ID, DEPARTMENT_ID,
-                SUBMITTED_AT, new ApprovalLineSteps(List.of(
-                        ApprovalLineStep.restore(KIM_SEAT, ApprovalLineStatus.REJECTED, SUBMITTED_AT,
-                                KIM_TEAM_HEAD_ID),
-                        ApprovalLineStep.restore(LEE_SEAT, ApprovalLineStatus.STOPPED, null),
-                        ApprovalLineStep.restore(JUNG_SEAT, ApprovalLineStatus.STOPPED, null))));
+                SUBMITTED_AT), new ApprovalLineSteps(List.of(
+                ApprovalLineStep.restore(KIM_SEAT, ApprovalLineStatus.REJECTED, SUBMITTED_AT,
+                        KIM_TEAM_HEAD_ID),
+                ApprovalLineStep.restore(LEE_SEAT, ApprovalLineStatus.STOPPED, null),
+                ApprovalLineStep.restore(JUNG_SEAT, ApprovalLineStatus.STOPPED, null))));
 
         assertThatThrownBy(() -> document.withdraw(
                 new Withdrawal(DRAFTER_ID, 1, null, WITHDRAWN_AT), SESSION_LOGIN_HISTORY_ID))
@@ -170,8 +173,9 @@ class DocumentWithdrawalTest {
     }
 
     private Document inProgressDocument(int submissionRound, ApprovalLineSteps steps) {
-        return Document.restoreWithCurrentRoundSteps(7L, DocumentStatus.IN_PROGRESS, 1L, "출장 신청",
+        return Document.restoreWithCurrentRoundSteps(new DocumentSnapshot(
+                7L, DocumentStatus.IN_PROGRESS, 1L, "출장 신청",
                 DRAFTER_ID, "DEPARTMENT", false, null, null, 4, submissionRound, DEPARTMENT_ID, DEPARTMENT_ID,
-                SUBMITTED_AT, steps);
+                SUBMITTED_AT), steps);
     }
 }

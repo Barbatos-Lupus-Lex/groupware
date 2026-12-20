@@ -8,6 +8,7 @@ import com.groupware.document.domain.code.ApprovalProcessType;
 import com.groupware.document.domain.code.DocumentStatus;
 import com.groupware.document.domain.process.ApprovalProcess;
 import com.groupware.document.domain.process.RejectionResult;
+import com.groupware.document.domain.process.SubmissionResult;
 import com.groupware.document.domain.value.ApproverSignature;
 import com.groupware.document.persistence.DocumentRepository;
 import com.groupware.form.ApprovalRule;
@@ -161,14 +162,15 @@ public class DocumentViewQueryMapperTest {
     }
 
     private Document singleStepDocument() {
-        Document document = submittedDocument();
-        documentRepository.saveSubmission(document);
-        return document;
+        Submission submission = submittedDocument();
+        documentRepository.saveSubmission(submission.document(), submission.result());
+        return submission.document();
     }
 
     private Document rejectedDocument() {
-        Document submitted = submittedDocument();
-        documentRepository.saveSubmission(submitted);
+        Submission submission = submittedDocument();
+        Document submitted = submission.document();
+        documentRepository.saveSubmission(submitted, submission.result());
         LocalDateTime now = LocalDateTime.now(clock);
         Long accountId = currentAccountProvider.currentAccountId();
         jdbcTemplate.update("""
@@ -179,7 +181,7 @@ public class DocumentViewQueryMapperTest {
                 VALUES (?, 1, 2, '경영지원실', 'OFFICE', '실장', 'WAITING', ?, ?, 'HEAD', ?, ?, ?, ?)
                 """, submitted.getDocumentId(), submitted.getDrafterEmployeeId(), submitted.getDrafterEmployeeId(),
                 now, accountId, now, accountId);
-        Document document = documentRepository.findForApproval(submitted.getDocumentId()).orElseThrow();
+        Document document = documentRepository.findWithCurrentRoundForUpdate(submitted.getDocumentId()).orElseThrow();
         documentRepository.saveRejection(document, reject(document, LocalDateTime.now(clock)));
         return document;
     }
@@ -222,17 +224,18 @@ public class DocumentViewQueryMapperTest {
         return document.reject(process, SESSION_LOGIN_HISTORY_ID);
     }
 
-    private Document submittedDocument() {
+    private Submission submittedDocument() {
         CurrentFormVersion formVersion = currentFormVersion();
         long drafterEmployeeId = currentDrafterEmployeeId();
         Long departmentId = jdbcTemplate.queryForObject("SELECT MIN(department_id) FROM department", Long.class);
         Long documentId = documentRepository.save(
                 Document.draft(formVersion, drafterEmployeeId, "휴가 신청", BODY_WITH_QUOTES, true, LocalDateTime.now(clock)));
 
-        Document document = documentRepository.findById(documentId).orElseThrow();
-        document.submit(formVersion, noneRule(formVersion.formId()), affiliation(drafterEmployeeId, departmentId),
-                selfApprovalLine(drafterEmployeeId, departmentId), SESSION_LOGIN_HISTORY_ID, LocalDateTime.now(clock));
-        return document;
+        Document document = documentRepository.findByIdForUpdate(documentId).orElseThrow();
+        SubmissionResult result = document.submit(formVersion, noneRule(formVersion.formId()),
+                affiliation(drafterEmployeeId, departmentId), selfApprovalLine(drafterEmployeeId, departmentId),
+                SESSION_LOGIN_HISTORY_ID, LocalDateTime.now(clock));
+        return new Submission(document, result);
     }
 
     private CurrentFormVersion currentFormVersion() {
@@ -293,5 +296,8 @@ public class DocumentViewQueryMapperTest {
                 List.of(),
                 List.of());
         return departments.createApprovalLine(new ApprovalLineDrafter(drafterEmployeeId, null), DepartmentType.TEAM);
+    }
+
+    private record Submission(Document document, SubmissionResult result) {
     }
 }

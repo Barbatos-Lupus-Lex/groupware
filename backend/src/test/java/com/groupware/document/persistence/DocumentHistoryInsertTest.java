@@ -22,7 +22,7 @@ class DocumentHistoryInsertTest {
         ApprovalHistory history = new ApprovalHistory(DocumentEventType.APPROVED, 2, ACTOR_EMPLOYEE_ID,
                 SESSION_LOGIN_HISTORY_ID);
 
-        DocumentHistoryInsert insert = new DocumentHistoryInsert(DOCUMENT_ID, SUBMISSION_ROUND, history,
+        DocumentHistoryInsert insert = DocumentHistoryInsert.approval(DOCUMENT_ID, SUBMISSION_ROUND, history,
                 VERSION_CONTENT_HASH);
 
         assertThat(insert.getStep()).isEqualTo(2);
@@ -35,7 +35,7 @@ class DocumentHistoryInsertTest {
         ApprovalHistory history = new ApprovalHistory(DocumentEventType.FINAL_APPROVED, 3, ACTOR_EMPLOYEE_ID,
                 SESSION_LOGIN_HISTORY_ID);
 
-        DocumentHistoryInsert insert = new DocumentHistoryInsert(DOCUMENT_ID, SUBMISSION_ROUND, history,
+        DocumentHistoryInsert insert = DocumentHistoryInsert.approval(DOCUMENT_ID, SUBMISSION_ROUND, history,
                 VERSION_CONTENT_HASH);
 
         assertThat(insert.getContentHash()).isEqualTo(VERSION_CONTENT_HASH);
@@ -47,7 +47,7 @@ class DocumentHistoryInsertTest {
         ApprovalHistory history = new ApprovalHistory(DocumentEventType.FINAL_APPROVED, 3, ACTOR_EMPLOYEE_ID,
                 SESSION_LOGIN_HISTORY_ID);
 
-        assertThatThrownBy(() -> new DocumentHistoryInsert(DOCUMENT_ID, SUBMISSION_ROUND, history, null))
+        assertThatThrownBy(() -> DocumentHistoryInsert.approval(DOCUMENT_ID, SUBMISSION_ROUND, history, null))
                 .isInstanceOf(NullPointerException.class);
     }
 }

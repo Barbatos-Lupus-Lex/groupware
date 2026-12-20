@@ -7,6 +7,7 @@ import com.groupware.document.domain.code.DocumentStatus;
 import com.groupware.document.domain.process.ApprovalResult;
 import com.groupware.document.domain.process.FinalApproval;
 import com.groupware.document.domain.process.RejectionResult;
+import com.groupware.document.domain.process.SubmissionResult;
 import com.groupware.document.domain.process.WithdrawalResult;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
@@ -31,19 +32,19 @@ public class DocumentRepository {
     }
 
     // 문서 레코드에 락을 건다.
-    public Optional<Document> findById(long documentId) {
+    public Optional<Document> findByIdForUpdate(long documentId) {
         return documentMapper.findById(documentId)
                 .map(row -> toDocument(row));
     }
 
-    public Optional<Document> findForApproval(long documentId) {
+    public Optional<Document> findWithCurrentRoundForUpdate(long documentId) {
         return documentMapper.findById(documentId)
                 .map(row -> toDocumentWithCurrentRoundSteps(row));
     }
 
     // 보기용으로 문서 찾기
     // 열람 근거(기안자인지, 결재선에 있는지, 대결자인지)로써 사용되며, 결재 가능 여부, 회수 가능 여부를 결정하는 데 쓴다.
-    public Optional<Document> findForView(long documentId) {
+    public Optional<Document> findWithCurrentRound(long documentId) {
         return documentMapper.findForView(documentId)
                 .map(row -> toDocumentWithCurrentRoundSteps(row));
     }
@@ -58,18 +59,12 @@ public class DocumentRepository {
     }
 
     private Document toDocument(DocumentRow row) {
-        return Document.restore(row.documentId(), row.documentStatus(), row.formVersionId(), row.title(),
-                row.drafterEmployeeId(), row.disclosureScopeType(), row.urgent(), row.body(),
-                row.workingSavedAt(), row.version(), row.submissionRound(),
-                row.draftDepartmentId(), row.managingDepartmentId(), row.lastSubmittedAt());
+        return Document.restore(row.toSnapshot());
     }
 
     private Document toDocumentWithCurrentRoundSteps(DocumentRow row) {
         ApprovalLineSteps currentRoundSteps = new ApprovalLineSteps(findCurrentRoundSteps(row));
-        return Document.restoreWithCurrentRoundSteps(row.documentId(), row.documentStatus(), row.formVersionId(),
-                row.title(), row.drafterEmployeeId(), row.disclosureScopeType(), row.urgent(), row.body(),
-                row.workingSavedAt(), row.version(), row.submissionRound(),
-                row.draftDepartmentId(), row.managingDepartmentId(), row.lastSubmittedAt(), currentRoundSteps);
+        return Document.restoreWithCurrentRoundSteps(row.toSnapshot(), currentRoundSteps);
     }
 
     private List<ApprovalLineStep> findCurrentRoundSteps(DocumentRow row) {
@@ -97,13 +92,13 @@ public class DocumentRepository {
         return document.getVersion() + 1;
     }
 
-    public void saveSubmission(Document document) {
-        DocumentVersionInsert documentVersion = new DocumentVersionInsert(document.getDocumentId(), document.getNewVersion());
+    public void saveSubmission(Document document, SubmissionResult result) {
+        DocumentVersionInsert documentVersion = new DocumentVersionInsert(document.getDocumentId(), result.newVersion());
         documentVersionMapper.insert(documentVersion);
-        for (ApprovalLineStep approvalLineStep : document.getApprovalLineSteps()) {
+        for (ApprovalLineStep approvalLineStep : result.approvalLineSteps()) {
             approvalLineMapper.insert(new ApprovalLineInsert(documentVersion, approvalLineStep));
         }
-        documentHistoryMapper.insert(new DocumentHistoryInsert(documentVersion, document.getNewHistory()));
+        documentHistoryMapper.insert(DocumentHistoryInsert.submission(documentVersion, result.history()));
         updateSubmittedDocument(document);
     }
 
@@ -127,7 +122,8 @@ public class DocumentRepository {
         if (arrivedRows != 1) {
             throw new IllegalStateException("다음 결재 칸이 기다리는 상태가 아니어서 차례를 넘길 수 없습니다.");
         }
-        documentHistoryMapper.insert(new DocumentHistoryInsert(documentId, submissionRound, result.history(), null));
+        documentHistoryMapper.insert(
+                DocumentHistoryInsert.approval(documentId, submissionRound, result.history(), null));
     }
 
     public void saveApprovedStep(Document document, ApprovalLineStep approvedStep) {
@@ -148,7 +144,7 @@ public class DocumentRepository {
         String contentHash = documentVersionMapper.findContentHash(documentId, submissionRound)
                 .orElseThrow(() -> new IllegalStateException("이번 회차 확정본의 지문을 찾을 수 없습니다."));
         documentHistoryMapper.insert(
-                new DocumentHistoryInsert(documentId, submissionRound, finalApproval.history(), contentHash));
+                DocumentHistoryInsert.approval(documentId, submissionRound, finalApproval.history(), contentHash));
     }
 
     private void updateCompletedDocument(Document document) {
@@ -175,7 +171,8 @@ public class DocumentRepository {
                     .formatted(documentId, submissionRound));
         }
         updateRejectedDocument(document);
-        documentHistoryMapper.insert(new DocumentHistoryInsert(documentId, submissionRound, result.history(), null));
+        documentHistoryMapper.insert(
+                DocumentHistoryInsert.approval(documentId, submissionRound, result.history(), null));
     }
 
     private void updateRejectedDocument(Document document) {
@@ -198,7 +195,8 @@ public class DocumentRepository {
                     .formatted(documentId, submissionRound));
         }
         updateWithdrawnDocument(document);
-        documentHistoryMapper.insert(new DocumentHistoryInsert(documentId, submissionRound, result.history()));
+        documentHistoryMapper.insert(
+                DocumentHistoryInsert.documentEvent(documentId, submissionRound, result.history()));
     }
 
     private void updateWithdrawnDocument(Document document) {
