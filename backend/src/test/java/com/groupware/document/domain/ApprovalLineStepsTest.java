@@ -22,6 +22,8 @@ public class ApprovalLineStepsTest {
             11L, 11L, ApproverType.HEAD);
     private static final ApprovalStep SECOND_SEAT = new ApprovalStep(2, "경영지원실", DepartmentType.OFFICE, "실장",
             12L, 12L, ApproverType.HEAD);
+    private static final ApprovalStep THIRD_SEAT = new ApprovalStep(3, "경영본부", DepartmentType.DIVISION, "본부장",
+            13L, 13L, ApproverType.HEAD);
     private static final long DRAFTER_ID = 1L;
     private static final long KIM_TEAM_HEAD_ID = 11L;
     private static final long LEE_OFFICE_HEAD_ID = 12L;
@@ -33,6 +35,27 @@ public class ApprovalLineStepsTest {
     void twoCurrentStepsAreRejected() {
         List<ApprovalLineStep> steps = List.of(
                 ApprovalLineStep.restore(FIRST_SEAT, ApprovalLineStatus.CURRENT, ARRIVED_AT),
+                ApprovalLineStep.restore(SECOND_SEAT, ApprovalLineStatus.CURRENT, ARRIVED_AT));
+
+        assertThatThrownBy(() -> new ApprovalLineSteps(steps))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("결재 칸 번호가 1번과 3번처럼 중간이 빠져 있으면 만들 수 없다.")
+    void missingStepNumberIsRejected() {
+        List<ApprovalLineStep> steps = List.of(
+                ApprovalLineStep.restore(FIRST_SEAT, ApprovalLineStatus.CURRENT, ARRIVED_AT),
+                ApprovalLineStep.restore(THIRD_SEAT, ApprovalLineStatus.WAITING, null));
+
+        assertThatThrownBy(() -> new ApprovalLineSteps(steps))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("결재 칸 번호가 1번이 아니라 2번부터 시작하면 만들 수 없다.")
+    void stepsNotStartingFromOneAreRejected() {
+        List<ApprovalLineStep> steps = List.of(
                 ApprovalLineStep.restore(SECOND_SEAT, ApprovalLineStatus.CURRENT, ARRIVED_AT));
 
         assertThatThrownBy(() -> new ApprovalLineSteps(steps))

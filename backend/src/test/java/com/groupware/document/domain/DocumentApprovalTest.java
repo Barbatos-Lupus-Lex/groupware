@@ -343,6 +343,15 @@ public class DocumentApprovalTest {
                 .isEqualTo(ErrorCode.NOT_APPROVAL_TURN);
     }
 
+    @Test
+    @DisplayName("결재 중인 문서를 이번 회차 결재 칸 없이 복원하면 IllegalArgumentException으로 막는다.")
+    void inProgressDocumentRequiresCurrentRoundSteps() {
+        ApprovalLineSteps noSteps = new ApprovalLineSteps(List.of());
+
+        assertThatThrownBy(() -> inProgressDocument(1, noSteps))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
     private ApprovalProcess jungProcess(LocalDateTime approvedAt) {
         return new ApprovalProcess(JUNG_DIVISION_HEAD_ID, ApprovalProcessType.SELF, approvedAt, null,
                 new ApproverSignature("정본부장", "경영본부", "전무", "본부장"));

@@ -86,11 +86,14 @@ public class Document {
 
     // DB에서 읽은 값으로 다시 만든다.
     public static Document restore(DocumentSnapshot snapshot) {
-        return restoreWithCurrentRoundSteps(snapshot, new ApprovalLineSteps(List.of()));
+        return new Document(snapshot, new ApprovalLineSteps(List.of()));
     }
 
     public static Document restoreWithCurrentRoundSteps(DocumentSnapshot snapshot,
                                                         ApprovalLineSteps currentRoundSteps) {
+        if (snapshot.status() == DocumentStatus.IN_PROGRESS && currentRoundSteps.isEmpty()) {
+            throw new IllegalArgumentException("결재 중인 문서는 이번 회차 결재 칸이 있어야 합니다.");
+        }
         return new Document(snapshot, currentRoundSteps);
     }
 
