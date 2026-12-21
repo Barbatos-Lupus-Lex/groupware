@@ -21,6 +21,7 @@ public class DocumentDraftService {
     private final AccountQueryService accountQueryService;
     private final FormQueryService formQueryService;
     private final DocumentRepository documentRepository;
+    private final DraftQueryMapper draftQueryMapper;
     private final Clock clock;
 
     @Transactional
@@ -58,6 +59,14 @@ public class DocumentDraftService {
 
         int newVersion = documentRepository.updateDraft(document);
         return new DraftUpdatedResponse(newVersion, document.getWorkingSavedAt());
+    }
+
+    @Transactional(readOnly = true)
+    public DraftResponse findDraft(long accountId, long documentId) {
+        long drafterEmployeeId = findDrafterEmployeeId(accountId);
+        return draftQueryMapper.findEditableDraft(documentId, drafterEmployeeId)
+                .map(row -> DraftResponse.from(row))
+                .orElseThrow(() -> new BusinessException(ErrorCode.DOCUMENT_NOT_FOUND));
     }
 
     private long findDrafterEmployeeId(long accountId) {

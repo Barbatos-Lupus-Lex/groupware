@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.groupware.document.service.draft.DraftQueryMapper">
+    <resultMap id="draftRow" type="com.groupware.document.service.draft.DraftRow">
+        <constructor>
+            <idArg column="document_id" name="documentId" javaType="_long"/>
+            <arg column="document_status" name="documentStatus" javaType="com.groupware.document.domain.code.DocumentStatus"/>
+            <arg column="form_id" name="formId" javaType="_long"/>
+            <arg column="form_name" name="formName" javaType="string"/>
+            <arg column="title" name="title" javaType="string"/>
+            <arg column="working_content" name="body" javaType="string" typeHandler="com.groupware.document.persistence.WorkingContentTypeHandler"/>
+            <arg column="urgent" name="urgent" javaType="_boolean" typeHandler="com.groupware.common.YesNoBooleanTypeHandler"/>
+            <arg column="version" name="version" javaType="_int"/>
+            <arg column="submission_round" name="submissionRound" javaType="java.lang.Integer"/>
+            <arg column="working_saved_at" name="workingSavedAt" javaType="java.time.LocalDateTime"/>
+        </constructor>
+    </resultMap>
+
+    <select id="findEditableDraft" resultMap="draftRow">
+        SELECT d.document_id,
+        d.document_status,
+        fv.form_id,
+        fv.form_name,
+        d.title,
+        d.working_content,
+        d.urgent,
+        d.version,
+        d.submission_round,
+        d.working_saved_at
+        FROM   document AS d
+        JOIN   form_version AS fv
+        ON     fv.form_version_id = d.form_version_id
+        WHERE  d.document_id = #{documentId}
+        AND    d.drafter_employee_id = #{drafterEmployeeId}
+        AND    d.document_status IN ('DRAFT', 'REJECTED')
+    </select>
+</mapper>

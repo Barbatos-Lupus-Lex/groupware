@@ -54,6 +54,14 @@ class DocumentController {
         return documentViewService.view(authenticatedAccount.accountId(), documentId);
     }
 
+    @GetMapping("/api/documents/{documentId}/draft")
+    DraftResponse findDraft(
+            @AuthenticationPrincipal AuthenticatedAccount authenticatedAccount,
+            @PathVariable long documentId
+    ) {
+        return documentDraftService.findDraft(authenticatedAccount.accountId(), documentId);
+    }
+
     @PutMapping("/api/documents/{documentId}")
     DraftUpdatedResponse updateDraft(
             @AuthenticationPrincipal AuthenticatedAccount authenticatedAccount,
