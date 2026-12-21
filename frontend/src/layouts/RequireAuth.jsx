@@ -1,8 +1,8 @@
-import {Outlet} from "react-router";
-import {useMe} from "@/features/auth/authApi.js"
-import {cn} from "@/shared/lib/cn.js"
-import {buttonsVariant} from "@/shared/ui/buttonsVariant.js";
-import ErrorText from "@/shared/ui/ErrorText.jsx";
+import { Outlet } from 'react-router'
+import { useMe } from '@/features/auth/authApi.js'
+import { cn } from '@/shared/lib/cn.js'
+import { buttonsVariant } from '@/shared/ui/buttonsVariant.js'
+import ErrorText from '@/shared/ui/ErrorText.jsx'
 
 function RequireAuth() {
   const me = useMe()

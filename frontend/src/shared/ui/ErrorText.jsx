@@ -1,4 +1,4 @@
-import {cn} from '@/shared/lib/cn.js'
+import { cn } from '@/shared/lib/cn.js'
 
 function ErrorText({children, className}) {
   return (

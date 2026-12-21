@@ -1,8 +1,8 @@
-import {useNavigate} from 'react-router'
-import {useLogout, useMe} from "@/features/auth/authApi.js";
-import {cn} from '@/shared/lib/cn.js'
-import {buttonsVariant} from "@/shared/ui/buttonsVariant.js";
-import ErrorText from "@/shared/ui/ErrorText.jsx";
+import { useNavigate } from 'react-router'
+import { useLogout, useMe } from '@/features/auth/authApi.js'
+import { cn } from '@/shared/lib/cn.js'
+import { buttonsVariant } from '@/shared/ui/buttonsVariant.js'
+import ErrorText from '@/shared/ui/ErrorText.jsx'
 
 function HomePage() {
   const {data} = useMe()
