@@ -15,6 +15,9 @@ function AppLayout() {
   const me = useMe()
   const logout = useLogout()
   const navigate = useNavigate()
+  const employee = me.data?.employee
+  const displayName = employee?.name ?? me.data?.loginId
+  const departmentName = employee?.departmentName
 
   function handleLogout() {
     logout.mutate(undefined, {
@@ -35,7 +38,10 @@ function AppLayout() {
             <NavLink to="/documents/new" className={menuClassName}>새 문서</NavLink>
           </nav>
           <div className="ml-auto flex min-w-0 items-center gap-3">
-            <span className="min-w-0 text-sm text-ink-mut wrap-anywhere">{me.data?.loginId}</span>
+            <span className="min-w-0 text-sm wrap-anywhere">{displayName}</span>
+            {departmentName && (
+              <span className="min-w-0 text-sm text-ink-mut wrap-anywhere">{departmentName}</span>
+            )}
             <button
               type="button"
               onClick={handleLogout}
