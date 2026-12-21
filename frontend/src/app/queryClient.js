@@ -1,4 +1,4 @@
-import {QueryClient} from "@tanstack/react-query";
+import { QueryClient } from '@tanstack/react-query'
 
 function shouldRetry(failureCount, error) {
   const status = error?.status

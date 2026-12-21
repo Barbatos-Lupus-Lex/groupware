@@ -1,9 +1,9 @@
-import {useState} from 'react'
-import {Navigate} from 'react-router'
-import {useLogin, useMe} from '@/features/auth/authApi.js'
-import {cn} from '@/shared/lib/cn.js'
-import {buttonsVariant} from "@/shared/ui/buttonsVariant.js";
-import ErrorText from "@/shared/ui/ErrorText.jsx";
+import { useState } from 'react'
+import { Navigate } from 'react-router'
+import { useLogin, useMe } from '@/features/auth/authApi.js'
+import { cn } from '@/shared/lib/cn.js'
+import { buttonsVariant } from '@/shared/ui/buttonsVariant.js'
+import ErrorText from '@/shared/ui/ErrorText.jsx'
 
 function LoginPage() {
   const me = useMe()

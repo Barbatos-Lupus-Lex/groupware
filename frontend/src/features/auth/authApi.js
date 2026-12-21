@@ -1,5 +1,5 @@
-import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
-import {http} from '@/shared/lib/http.js'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { http } from '@/shared/lib/http.js'
 
 const meQuery = {
   queryKey: ['me'],

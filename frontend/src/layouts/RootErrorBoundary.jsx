@@ -1,6 +1,6 @@
-import {isRouteErrorResponse, Link, useRouteError} from 'react-router'
-import {cn} from '@/shared/lib/cn.js'
-import {buttonsVariant} from "@/shared/ui/buttonsVariant.js";
+import { isRouteErrorResponse, Link, useRouteError } from 'react-router'
+import { cn } from '@/shared/lib/cn.js'
+import { buttonsVariant } from '@/shared/ui/buttonsVariant.js'
 
 export default function RootErrorBoundary() {
   const error = useRouteError()
