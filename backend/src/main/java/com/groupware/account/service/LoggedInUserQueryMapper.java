@@ -7,5 +7,5 @@ import java.util.Optional;
 @Mapper
 interface LoggedInUserQueryMapper {
 
-    Optional<LoggedInUserResponse> findByAccountId(Long accountId);
+    Optional<LoggedInAccountRow> findByAccountId(Long accountId);
 }
