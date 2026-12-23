@@ -242,6 +242,22 @@ class OrganizationQueryServiceTest {
         assertThat(proxyEmployeeIds).containsExactly(validProxy, proxyStartingNow);
     }
 
+    @Test
+    @DisplayName("사원 id 목록으로 사원 이름을 한 번에 찾는다")
+    void findsEmployeeNames() {
+        List<EmployeeName> names = organizationQueryService.findEmployeeNames(List.of(officeHead, teamHead));
+
+        assertThat(names)
+                .extracting(name -> name.employeeId(), name -> name.employeeName())
+                .containsExactlyInAnyOrder(tuple(teamHead, "팀장A"), tuple(officeHead, "실장H"));
+    }
+
+    @Test
+    @DisplayName("사원 id 목록이 비면 매퍼를 부르지 않고 빈 목록을 돌려준다")
+    void returnsEmptyListForEmptyEmployeeIds() {
+        assertThat(organizationQueryService.findEmployeeNames(List.of())).isEmpty();
+    }
+
     private void renameTeam(long teamId, LocalDate renamedDate, String renamedName) {
         Map<String, Object> current = jdbcTemplate.queryForMap("""
                 SELECT parent_department_id, reorganization_id

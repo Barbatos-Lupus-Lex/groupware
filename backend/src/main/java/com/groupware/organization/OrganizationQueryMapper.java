@@ -42,4 +42,6 @@ interface OrganizationQueryMapper {
             @Param("originalApproverEmployeeId") long originalApproverEmployeeId,
             @Param("baseTime") LocalDateTime baseTime
     );
+
+    List<EmployeeName> findEmployeeNames(@Param("employeeIds") List<Long> employeeIds);
 }

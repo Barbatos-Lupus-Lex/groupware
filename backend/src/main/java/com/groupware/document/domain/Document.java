@@ -121,6 +121,12 @@ public class Document {
         checkUnchangedRejected(expectedVersion);
     }
 
+    public void checkPreviewable() {
+        if (!isEditable()) {
+            throw new BusinessException(ErrorCode.DOCUMENT_NOT_FOUND);
+        }
+    }
+
     public SubmissionResult submit(CurrentFormVersion latestFormVersion,
                                    ApprovalRule approvalRule,
                                    EmployeeAffiliation drafterAffiliation,

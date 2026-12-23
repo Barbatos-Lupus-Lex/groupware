@@ -44,6 +44,13 @@ public class OrganizationQueryService {
         return organizationQueryMapper.findProxyEmployeeIds(originalApproverEmployeeId, baseTime);
     }
 
+    public List<EmployeeName> findEmployeeNames(List<Long> employeeIds) {
+        if (employeeIds.isEmpty()) {
+            return List.of();
+        }
+        return organizationQueryMapper.findEmployeeNames(employeeIds);
+    }
+
 
 
 }

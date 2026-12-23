@@ -6,6 +6,7 @@ import com.groupware.common.ErrorCode;
 import com.groupware.document.domain.ApprovalLine;
 import com.groupware.document.domain.ApprovalLineDepartments;
 import com.groupware.document.domain.ApprovalLineDrafter;
+import com.groupware.document.domain.ApprovalStep;
 import com.groupware.document.domain.Document;
 import com.groupware.document.domain.process.SubmissionResult;
 import com.groupware.document.persistence.DocumentRepository;
@@ -24,6 +25,8 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -75,6 +78,24 @@ public class DocumentSubmitService {
         return new DocumentSubmittedResponse(document.getDocumentId(), document.getStatus(), document.getSubmissionRound());
     }
 
+    @Transactional(readOnly = true)
+    public ApprovalLinePreviewResponse preview(long accountId, long documentId) {
+        LocalDateTime baseTime = LocalDateTime.now(clock);
+        LocalDate baseDate = baseTime.toLocalDate();
+
+        long drafterEmployeeId = findDrafterEmployeeId(accountId);
+        Document document = documentRepository.findByIdAndDrafter(documentId, drafterEmployeeId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.DOCUMENT_NOT_FOUND));
+        document.checkPreviewable();
+
+        CurrentFormVersion latestFormVersion = findLatestFormVersion(document);
+        ApprovalRule approvalRule = findApprovalRule(latestFormVersion, baseDate);
+        EmployeeAffiliation drafterAffiliation = findAffiliation(drafterEmployeeId, baseDate);
+        ApprovalLine approvalLine = createApprovalLine(drafterAffiliation, approvalRule, baseTime);
+
+        return new ApprovalLinePreviewResponse(baseTime, previewSteps(approvalLine.steps()));
+    }
+
     private Document getDocument(long documentId) {
         return documentRepository.findByIdForUpdate(documentId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.DOCUMENT_NOT_FOUND));
@@ -113,5 +134,22 @@ public class DocumentSubmitService {
                 organizationQueryService.findActingEmployees(departmentIds, baseTime, baseDate));
         ApprovalLineDrafter drafter = new ApprovalLineDrafter(drafterAffiliation.employeeId(), drafterAffiliation.dutyType());
         return departments.createApprovalLine(drafter, approvalRule.finalApprovalDepartmentType());
+    }
+
+    private List<ApprovalLinePreviewResponse.Step> previewSteps(List<ApprovalStep> steps) {
+        List<Long> approverEmployeeIds = steps.stream()
+                .map(step -> step.approverEmployeeId())
+                .distinct()
+                .toList();
+        Map<Long, String> approverNames = organizationQueryService.findEmployeeNames(approverEmployeeIds).stream()
+                .collect(Collectors.toMap(name -> name.employeeId(), name -> name.employeeName()));
+        return steps.stream()
+                .map(step -> new ApprovalLinePreviewResponse.Step(
+                        step.step(),
+                        step.stepDepartmentName(),
+                        step.stepDutyName(),
+                        approverNames.get(step.approverEmployeeId()),
+                        step.approverType()))
+                .toList();
     }
 }
