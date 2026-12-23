@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { http, meKey } from '@/shared/lib/http.js'
 
+const EXTEND_INTERVAL = 5 * 60 * 1000
+
 const meQuery = {
   queryKey: meKey,
   queryFn: async () => {
@@ -11,6 +13,19 @@ const meQuery = {
 
 export function useMe() {
   return useQuery(meQuery)
+}
+
+export function useExtendLogin() {
+  const queryClient = useQueryClient()
+
+  return function extendLogin() {
+    const { dataUpdatedAt, errorUpdatedAt } = queryClient.getQueryState(meKey)
+    const lastCheckedAt = Math.max(dataUpdatedAt, errorUpdatedAt)
+
+    if (Date.now() - lastCheckedAt >= EXTEND_INTERVAL) {
+      queryClient.invalidateQueries({ queryKey: meKey }, { cancelRefetch: false })
+    }
+  }
 }
 
 export function useLogin() {

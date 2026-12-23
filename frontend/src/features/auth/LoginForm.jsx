@@ -10,7 +10,7 @@ function LoginForm({ login, defaultLoginId = '' }) {
 
   function handleSubmit(event) {
     event.preventDefault()
-    login.mutate({ loginId, password })
+    login.mutate({ loginId, password }, { onError: () => setPassword('') })
   }
 
   return (
