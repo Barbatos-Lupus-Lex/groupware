@@ -4,6 +4,7 @@ import { http } from '@/shared/lib/http.js'
 export const documentKeys = {
   mine: ['documents', 'mine'],
   draft: (documentId) => ['documents', 'draft', documentId],
+  approvalLinePreview: (documentId) => ['documents', 'approval-line-preview', documentId],
 }
 
 export function useCreateDraft() {
@@ -25,6 +26,18 @@ export function useDraft(documentId) {
       return response.data
     },
     enabled: documentId !== null,
+    staleTime: Infinity,
+    gcTime: 0,
+  })
+}
+
+export function useApprovalLinePreview(documentId) {
+  return useQuery({
+    queryKey: documentKeys.approvalLinePreview(documentId),
+    queryFn: async () => {
+      const response = await http.get(`/documents/${documentId}/approval-line-preview`)
+      return response.data
+    },
     staleTime: Infinity,
     gcTime: 0,
   })

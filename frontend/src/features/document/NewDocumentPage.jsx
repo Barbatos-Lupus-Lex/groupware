@@ -59,6 +59,8 @@ function NewDocumentPage() {
 
         {selectedForm.data && (
           <>
+            <p className="text-sm text-ink-mut">결재선은 임시저장한 뒤에 표시됩니다.</p>
+
             <DocumentFields fields={selectedForm.data.template.fields} values={values} onChange={setValues} />
 
             {saveTried && title === '' && <ErrorText>제목을 입력해 주세요.</ErrorText>}

@@ -1,4 +1,5 @@
 import { useParams } from 'react-router'
+import ApprovalLinePreview from '@/features/document/ApprovalLinePreview.jsx'
 import { useDraft } from '@/features/document/documentApi.js'
 import DraftEditor from '@/features/document/DraftEditor.jsx'
 import ErrorText from '@/shared/ui/ErrorText.jsx'
@@ -21,7 +22,10 @@ function EditDocumentPage() {
       {draft.isRefetchError && <ErrorText>{draft.error.message}</ErrorText>}
 
       {draft.data && (
-        <DraftEditor key={draft.dataUpdatedAt} draft={draft.data} onReload={() => draft.refetch()} />
+        <>
+          <ApprovalLinePreview documentId={documentId} />
+          <DraftEditor key={draft.dataUpdatedAt} draft={draft.data} onReload={() => draft.refetch()} />
+        </>
       )}
     </section>
   )
