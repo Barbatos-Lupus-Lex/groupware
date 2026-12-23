@@ -10,6 +10,7 @@ import com.groupware.document.service.reject.DocumentRejectService;
 import com.groupware.document.service.reject.DocumentRejectedResponse;
 import com.groupware.document.service.reject.RejectDocumentCommand;
 import com.groupware.document.service.reject.RejectDocumentRequest;
+import com.groupware.document.service.submit.ApprovalLinePreviewResponse;
 import com.groupware.document.service.submit.DocumentSubmitService;
 import com.groupware.document.service.submit.DocumentSubmittedResponse;
 import com.groupware.document.service.submit.SubmitDocumentCommand;
@@ -60,6 +61,14 @@ class DocumentController {
             @PathVariable long documentId
     ) {
         return documentDraftService.findDraft(authenticatedAccount.accountId(), documentId);
+    }
+
+    @GetMapping("/api/documents/{documentId}/approval-line-preview")
+    ApprovalLinePreviewResponse previewApprovalLine(
+            @AuthenticationPrincipal AuthenticatedAccount authenticatedAccount,
+            @PathVariable long documentId
+    ) {
+        return documentSubmitService.preview(authenticatedAccount.accountId(), documentId);
     }
 
     @PutMapping("/api/documents/{documentId}")

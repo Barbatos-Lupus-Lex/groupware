@@ -130,4 +130,15 @@
         ORDER BY pa.proxy_assignment_id
     </select>
 
+    <select id="findEmployeeNames" resultType="com.groupware.organization.EmployeeName">
+        SELECT e.employee_id,
+        e.employee_name
+        FROM employee AS e
+        WHERE e.employee_id IN
+        <foreach collection="employeeIds" item="employeeId" open="(" separator="," close=")">
+            #{employeeId}
+        </foreach>
+        ORDER BY e.employee_id
+    </select>
+
 </mapper>
