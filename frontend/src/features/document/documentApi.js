@@ -3,6 +3,7 @@ import { http } from '@/shared/lib/http.js'
 
 export const documentKeys = {
   mine: ['documents', 'mine'],
+  pendingApprovals: ['documents', 'pending-approvals'],
   draft: (documentId) => ['documents', 'draft', documentId],
   approvalLinePreview: (documentId) => ['documents', 'approval-line-preview', documentId],
 }
@@ -51,5 +52,21 @@ export function useUpdateDraft(documentId) {
       return response.data
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: documentKeys.mine }),
+  })
+}
+
+export function useSubmitDocument(documentId, documentStatus) {
+  const queryClient = useQueryClient()
+  const action = documentStatus === 'REJECTED' ? 'resubmit' : 'submit'
+  return useMutation({
+    mutationFn: async (version) => {
+      const response = await http.post(`/documents/${documentId}/${action}`, { version })
+      return response.data
+    },
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: documentKeys.mine }),
+        queryClient.invalidateQueries({ queryKey: documentKeys.pendingApprovals }),
+      ]),
   })
 }
