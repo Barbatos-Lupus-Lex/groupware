@@ -3,10 +3,10 @@ import { Link, useNavigate } from 'react-router'
 import { useCreateDraft } from '@/features/document/documentApi.js'
 import DocumentFields from '@/features/document/DocumentFields.jsx'
 import { useForms, useFormTemplate } from '@/features/form/formApi.js'
-import { cn } from '@/shared/lib/cn.js'
 import { buttonsVariant } from '@/shared/ui/buttonsVariant.js'
 import ErrorText from '@/shared/ui/ErrorText.jsx'
 import LabeledField from '@/shared/ui/LabeledField.jsx'
+import QueryState from '@/shared/ui/QueryState.jsx'
 
 const EMPTY_VALUES = { title: '', urgent: false, workingContent: { body: '' } }
 
@@ -55,20 +55,7 @@ function NewDocumentPage() {
           </LabeledField>
         )}
 
-        {currentQuery.isPending && <p className="text-ink-mut">양식을 불러오고 있습니다.</p>}
-
-        {currentQuery.isLoadingError && (
-          <div>
-            <ErrorText>{currentQuery.error.message}</ErrorText>
-            <button
-              type="button"
-              onClick={() => currentQuery.refetch()}
-              className={cn(buttonsVariant({ intent: 'secondary' }), 'mt-4')}
-            >
-              다시 시도
-            </button>
-          </div>
-        )}
+        <QueryState query={currentQuery} loadingText="양식을 불러오고 있습니다." />
 
         {selectedForm.data && (
           <>
