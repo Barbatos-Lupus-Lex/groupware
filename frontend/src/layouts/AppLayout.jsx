@@ -1,5 +1,5 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router'
-import { useLogout, useMe } from '@/features/auth/authApi.js'
+import { useExtendLogin, useLogout, useMe } from '@/features/auth/authApi.js'
 import { cn } from '@/shared/lib/cn.js'
 import { buttonsVariant } from '@/shared/ui/buttonsVariant.js'
 import ErrorText from '@/shared/ui/ErrorText.jsx'
@@ -14,6 +14,7 @@ function menuClassName({ isActive }) {
 function AppLayout() {
   const me = useMe()
   const logout = useLogout()
+  const extendLogin = useExtendLogin()
   const navigate = useNavigate()
   const employee = me.data?.employee
   const displayName = employee?.name ?? me.data?.loginId
@@ -60,7 +61,7 @@ function AppLayout() {
           </div>
         )}
       </header>
-      <main className="page py-8">
+      <main onInput={extendLogin} className="page py-8">
         <Outlet />
       </main>
     </>
