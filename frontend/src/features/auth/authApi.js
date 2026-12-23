@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { http } from '@/shared/lib/http.js'
+import { http, meKey } from '@/shared/lib/http.js'
 
 const meQuery = {
-  queryKey: ['me'],
+  queryKey: meKey,
   queryFn: async () => {
     const response = await http.get('/me')
     return response.data
@@ -17,7 +17,13 @@ export function useLogin() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({loginId, password}) => http.post('/auth/login',{loginId, password}),
-    onSuccess: () => queryClient.fetchQuery(meQuery),
+    onSuccess: async () => {
+      await queryClient.fetchQuery(meQuery)
+      queryClient.refetchQueries({
+        type: 'active',
+        predicate: (query) => query.state.status === 'error',
+      })
+    },
   })
 }
 

@@ -1,32 +1,31 @@
-import { Outlet } from 'react-router'
+import { Navigate, Outlet } from 'react-router'
 import { useMe } from '@/features/auth/authApi.js'
-import { cn } from '@/shared/lib/cn.js'
-import { buttonsVariant } from '@/shared/ui/buttonsVariant.js'
-import ErrorText from '@/shared/ui/ErrorText.jsx'
+import LoginDialog from '@/features/auth/LoginDialog.jsx'
+import RequireSameAccount from '@/layouts/RequireSameAccount.jsx'
+import QueryState from '@/shared/ui/QueryState.jsx'
 
 function RequireAuth() {
   const me = useMe()
+  const loginRequired = me.error?.status === 401
 
-  if (me.isPending) {
-    return <p className="page py-16 text-ink-mut">로그인 상태를 확인하고 있습니다.</p>
-  }
-
-  if (me.isError) {
-    if (me.error.status === 401) {
-      return null
-    }
+  if (me.data) {
     return (
-      <main className="page py-16">
-        <ErrorText>
-          {me.error.message}
-        </ErrorText>
-        <button type="button" onClick={()=>me.refetch()} className={cn(buttonsVariant(),'mt-4')}>
-          다시 시도
-        </button>
-      </main>
+      <RequireSameAccount loginId={me.data.loginId}>
+        <Outlet />
+        {loginRequired && <LoginDialog loginId={me.data.loginId} />}
+      </RequireSameAccount>
     )
   }
-  return <Outlet />
+
+  if (loginRequired) {
+    return <Navigate to="/login" replace />
+  }
+
+  return (
+    <main className="page py-16">
+      <QueryState query={me} loadingText="로그인 상태를 확인하고 있습니다." />
+    </main>
+  )
 }
 
 export default RequireAuth
