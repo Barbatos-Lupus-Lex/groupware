@@ -1,8 +1,9 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { http } from '@/shared/lib/http.js'
 
 export const documentKeys = {
   mine: ['documents', 'mine'],
+  draft: (documentId) => ['documents', 'draft', documentId],
 }
 
 export function useCreateDraft() {
@@ -10,6 +11,30 @@ export function useCreateDraft() {
   return useMutation({
     mutationFn: async (draft) => {
       const response = await http.post('/documents', draft)
+      return response.data
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: documentKeys.mine }),
+  })
+}
+
+export function useDraft(documentId) {
+  return useQuery({
+    queryKey: documentKeys.draft(documentId),
+    queryFn: async () => {
+      const response = await http.get(`/documents/${documentId}/draft`)
+      return response.data
+    },
+    enabled: documentId !== null,
+    staleTime: Infinity,
+    gcTime: 0,
+  })
+}
+
+export function useUpdateDraft(documentId) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (draft) => {
+      const response = await http.put(`/documents/${documentId}`, draft)
       return response.data
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: documentKeys.mine }),
