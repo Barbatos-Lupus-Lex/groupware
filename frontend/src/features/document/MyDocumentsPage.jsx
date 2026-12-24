@@ -1,8 +1,66 @@
+import { Link } from 'react-router'
+import { useMyDocuments } from '@/features/document/documentApi.js'
+import DocumentProgress from '@/features/document/DocumentProgress.jsx'
+import DocumentTitleCell from '@/features/document/DocumentTitleCell.jsx'
+import { formatDateTime } from '@/shared/lib/formatDateTime.js'
+import { buttonsVariant } from '@/shared/ui/buttonsVariant.js'
+import DataTable from '@/shared/ui/DataTable.jsx'
+import ErrorText from '@/shared/ui/ErrorText.jsx'
+import QueryState from '@/shared/ui/QueryState.jsx'
+import TableCell from '@/shared/ui/TableCell.jsx'
+
+const HEADERS = ['제목', '진행 상황', '최근 변경', '문서 번호', '양식']
+
+function documentPath(item) {
+  if (item.documentStatus === 'DRAFT') {
+    return `/documents/${item.documentId}/edit`
+  }
+  return `/documents/${item.documentId}`
+}
+
 function MyDocumentsPage() {
+  const documents = useMyDocuments()
+  const items = documents.data?.items ?? []
+
   return (
-    <section>
-      <h1 className="text-2xl font-semibold">내 문서</h1>
-      <p className="mt-2 text-ink-mut">준비 중입니다.</p>
+    <section className="space-y-4">
+      <h1 className="text-2xl font-semibold">
+        내 문서 {documents.data && `${documents.data.totalCount}건`}
+      </h1>
+
+      <QueryState query={documents} loadingText="문서를 불러오고 있습니다." />
+
+      {documents.isRefetchError && <ErrorText>{documents.error.message}</ErrorText>}
+
+      {documents.data && items.length === 0 && (
+        <>
+          <p>작성한 문서가 없습니다.</p>
+          <Link to="/documents/new" className={buttonsVariant()}>
+            새 문서
+          </Link>
+        </>
+      )}
+
+      {items.length > 0 && (
+        <DataTable headers={HEADERS}>
+          {items.map((item) => (
+            <tr key={item.documentId}>
+              <DocumentTitleCell to={documentPath(item)} title={item.title} urgent={item.urgent} />
+              <TableCell>
+                <DocumentProgress
+                  status={item.documentStatus}
+                  approverName={item.currentApproverName}
+                  waitingDays={item.waitingDays}
+                  delayed={item.delayed}
+                />
+              </TableCell>
+              <TableCell>{formatDateTime(item.updatedAt)}</TableCell>
+              <TableCell>{item.documentNo ?? '-'}</TableCell>
+              <TableCell>{item.formName}</TableCell>
+            </tr>
+          ))}
+        </DataTable>
+      )}
     </section>
   )
 }

@@ -18,6 +18,16 @@ export function usePendingApprovals() {
   })
 }
 
+export function useMyDocuments() {
+  return useQuery({
+    queryKey: documentKeys.mine,
+    queryFn: async () => {
+      const response = await http.get('/documents/mine')
+      return response.data
+    },
+  })
+}
+
 export function useCreateDraft() {
   const queryClient = useQueryClient() //캐시를 관리하는 객체를 꺼내는 함수이다.
   return useMutation({
