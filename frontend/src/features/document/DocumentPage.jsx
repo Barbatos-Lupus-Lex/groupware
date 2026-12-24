@@ -1,10 +1,11 @@
 import { Fragment } from 'react'
-import { useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import ApprovalLine from '@/features/document/ApprovalLine.jsx'
 import ApprovalSection from '@/features/document/ApprovalSection.jsx'
 import { useDocument } from '@/features/document/documentApi.js'
 import DocumentHeader from '@/features/document/DocumentHeader.jsx'
 import WithdrawButton from '@/features/document/WithdrawButton.jsx'
+import { buttonsVariant } from '@/shared/ui/buttonsVariant.js'
 import ErrorText from '@/shared/ui/ErrorText.jsx'
 import QueryState from '@/shared/ui/QueryState.jsx'
 
@@ -33,6 +34,17 @@ function DocumentPage() {
         <Fragment key={view.documentId}>
           <DocumentHeader view={view} approverName={currentLine?.approverName} />
           <WithdrawButton view={view} />
+          {view.viewer.editable && (
+            <div className="flex flex-wrap items-center gap-3">
+              <Link
+                to={`/documents/${view.documentId}/edit`}
+                className={buttonsVariant({ intent: 'secondary' })}
+              >
+                수정
+              </Link>
+              <p className="text-sm text-ink-mut">마지막으로 저장한 내용부터 이어 씁니다.</p>
+            </div>
+          )}
           {lines.length > 0 && <ApprovalLine lines={lines} />}
           <p className="min-h-40 rounded-md border border-line bg-white p-4 whitespace-pre-wrap wrap-anywhere">
             {view.body}
