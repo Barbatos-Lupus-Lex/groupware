@@ -1,6 +1,7 @@
 package com.groupware.document.service.submit;
 
 import com.groupware.account.AccountQueryService;
+import com.groupware.account.AuthenticatedAccount;
 import com.groupware.common.BusinessException;
 import com.groupware.common.ErrorCode;
 import com.groupware.document.domain.ApprovalLine;
@@ -39,13 +40,14 @@ public class DocumentSubmitService {
     private final Clock clock;
 
     @Transactional
-    public DocumentSubmittedResponse submit(SubmitDocumentCommand command) {
+    public DocumentSubmittedResponse submit(AuthenticatedAccount authenticatedAccount, long documentId,
+                                            SubmitDocumentRequest request) {
         LocalDateTime baseTime = LocalDateTime.now(clock);
         LocalDate baseDate = baseTime.toLocalDate();
 
-        Document document = getDocument(command.documentId());
-        long drafterEmployeeId = findDrafterEmployeeId(command.accountId());
-        document.checkSubmittableBy(drafterEmployeeId, command.version());
+        Document document = getDocument(documentId);
+        long drafterEmployeeId = findDrafterEmployeeId(authenticatedAccount.accountId());
+        document.checkSubmittableBy(drafterEmployeeId, request.version());
 
         CurrentFormVersion latestFormVersion = findLatestFormVersion(document);
         ApprovalRule approvalRule = findApprovalRule(latestFormVersion, baseDate);
@@ -53,19 +55,20 @@ public class DocumentSubmitService {
         ApprovalLine approvalLine = createApprovalLine(drafterAffiliation, approvalRule, baseTime);
 
         SubmissionResult result = document.submit(latestFormVersion, approvalRule, drafterAffiliation, approvalLine,
-                command.loginHistoryId(), baseTime);
+                authenticatedAccount.loginHistoryId(), baseTime);
         documentRepository.saveSubmission(document, result);
         return new DocumentSubmittedResponse(document.getDocumentId(), document.getStatus(), document.getSubmissionRound());
     }
 
     @Transactional
-    public DocumentSubmittedResponse resubmit(SubmitDocumentCommand command) {
+    public DocumentSubmittedResponse resubmit(AuthenticatedAccount authenticatedAccount, long documentId,
+                                              SubmitDocumentRequest request) {
         LocalDateTime baseTime = LocalDateTime.now(clock);
         LocalDate baseDate = baseTime.toLocalDate();
 
-        Document document = getDocument(command.documentId());
-        long drafterEmployeeId = findDrafterEmployeeId(command.accountId());
-        document.checkResubmittableBy(drafterEmployeeId, command.version());
+        Document document = getDocument(documentId);
+        long drafterEmployeeId = findDrafterEmployeeId(authenticatedAccount.accountId());
+        document.checkResubmittableBy(drafterEmployeeId, request.version());
 
         CurrentFormVersion latestFormVersion = findLatestFormVersion(document);
         ApprovalRule approvalRule = findApprovalRule(latestFormVersion, baseDate);
@@ -73,7 +76,7 @@ public class DocumentSubmitService {
         ApprovalLine approvalLine = createApprovalLine(drafterAffiliation, approvalRule, baseTime);
 
         SubmissionResult result = document.resubmit(latestFormVersion, approvalRule, drafterAffiliation,
-                approvalLine, command.loginHistoryId(), baseTime);
+                approvalLine, authenticatedAccount.loginHistoryId(), baseTime);
         documentRepository.saveSubmission(document, result);
         return new DocumentSubmittedResponse(document.getDocumentId(), document.getStatus(), document.getSubmissionRound());
     }
