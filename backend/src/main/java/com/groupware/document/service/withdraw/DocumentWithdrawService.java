@@ -1,6 +1,7 @@
 package com.groupware.document.service.withdraw;
 
 import com.groupware.account.AccountQueryService;
+import com.groupware.account.AuthenticatedAccount;
 import com.groupware.common.BusinessException;
 import com.groupware.common.ErrorCode;
 import com.groupware.document.domain.Document;
@@ -23,12 +24,13 @@ public class DocumentWithdrawService {
     private final Clock clock;
 
     @Transactional
-    public DocumentWithdrawnResponse withdraw(WithdrawDocumentCommand command) {
+    public DocumentWithdrawnResponse withdraw(AuthenticatedAccount authenticatedAccount, long documentId,
+                                              WithdrawDocumentRequest request) {
         LocalDateTime withdrawnAt = LocalDateTime.now(clock);
-        Document document = getDocument(command.documentId());
-        long employeeId = findEmployeeId(command.accountId());
-        Withdrawal withdrawal = new Withdrawal(employeeId, command.submissionRound(), command.reason(), withdrawnAt);
-        WithdrawalResult result = document.withdraw(withdrawal, command.loginHistoryId());
+        Document document = getDocument(documentId);
+        long employeeId = findEmployeeId(authenticatedAccount.accountId());
+        Withdrawal withdrawal = new Withdrawal(employeeId, request.submissionRound(), request.reason(), withdrawnAt);
+        WithdrawalResult result = document.withdraw(withdrawal, authenticatedAccount.loginHistoryId());
         documentRepository.saveWithdrawal(document, result);
         return new DocumentWithdrawnResponse(document.getDocumentId(), document.getStatus(),
                 document.getSubmissionRound());

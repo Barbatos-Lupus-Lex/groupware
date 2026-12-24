@@ -4,7 +4,7 @@ import com.groupware.account.AuthenticatedAccount;
 import com.groupware.common.BusinessException;
 import com.groupware.common.ErrorCode;
 import com.groupware.document.persistence.DocumentRepository;
-import com.groupware.document.service.approve.ApproveDocumentCommand;
+import com.groupware.document.service.approve.ApproveDocumentRequest;
 import com.groupware.document.service.approve.DocumentApproveService;
 import com.groupware.document.service.draft.DocumentDraftService;
 import com.groupware.document.service.draft.DraftCreatedResponse;
@@ -12,9 +12,9 @@ import com.groupware.document.service.draft.DraftRequestFixture;
 import com.groupware.document.service.draft.DraftUpdatedResponse;
 import com.groupware.document.service.submit.DocumentSubmitService;
 import com.groupware.document.service.submit.DocumentSubmittedResponse;
-import com.groupware.document.service.submit.SubmitDocumentCommand;
+import com.groupware.document.service.submit.SubmitDocumentRequest;
 import com.groupware.document.service.withdraw.DocumentWithdrawService;
-import com.groupware.document.service.withdraw.WithdrawDocumentCommand;
+import com.groupware.document.service.withdraw.WithdrawDocumentRequest;
 import com.groupware.form.FormFixture;
 import com.groupware.form.RuleConditionType;
 import com.groupware.organization.DepartmentType;
@@ -231,23 +231,23 @@ class DocumentApproveWithdrawRaceTest {
     void approvalOnOldRoundAfterWithdrawalAndResubmission() {
         long documentId = submittedDocument(twoStepFormId);
         asAccount(drafterAccountId, () -> documentWithdrawService.withdraw(
-                new WithdrawDocumentCommand(drafterAccountId, LOGIN_HISTORY_ID, documentId, 1, null)));
+                authenticatedAccount(drafterAccountId), documentId, new WithdrawDocumentRequest(1, null)));
 
         int workingVersion = documentVersion(documentId);
         DraftUpdatedResponse updated = asAccount(drafterAccountId, () -> documentDraftService.updateDraft(
                 drafterAccountId, documentId,
                 DraftRequestFixture.updateRequest(DRAFT_TITLE, "고친 본문입니다.", false, workingVersion)));
         DocumentSubmittedResponse resubmitted = asAccount(drafterAccountId, () -> documentSubmitService.submit(
-                new SubmitDocumentCommand(drafterAccountId, LOGIN_HISTORY_ID, documentId, updated.version())));
+                authenticatedAccount(drafterAccountId), documentId, new SubmitDocumentRequest(updated.version())));
         assertThat(resubmitted.submissionRound()).isEqualTo(2);
 
         assertThatThrownBy(() -> asAccount(teamHeadAccountId, () -> documentApproveService.approve(
-                new ApproveDocumentCommand(teamHeadAccountId, LOGIN_HISTORY_ID, documentId, 1, null))))
+                authenticatedAccount(teamHeadAccountId), documentId, new ApproveDocumentRequest(1, null))))
                 .isInstanceOf(BusinessException.class)
                 .extracting(exception -> ((BusinessException) exception).getErrorCode())
                 .isEqualTo(ErrorCode.DOCUMENT_RESUBMITTED);
         asAccount(teamHeadAccountId, () -> documentApproveService.approve(
-                new ApproveDocumentCommand(teamHeadAccountId, LOGIN_HISTORY_ID, documentId, 2, null)));
+                authenticatedAccount(teamHeadAccountId), documentId, new ApproveDocumentRequest(2, null)));
 
         assertThat(lineStatus(documentId, 1, 1)).isEqualTo("STOPPED");
         assertThat(lineStatus(documentId, 1, 2)).isEqualTo("STOPPED");
@@ -262,9 +262,9 @@ class DocumentApproveWithdrawRaceTest {
         raceBarrier.set(new CyclicBarrier(2));
         try {
             CompletableFuture<Outcome> approval = runAsync(teamHeadAccountId, () -> documentApproveService.approve(
-                    new ApproveDocumentCommand(teamHeadAccountId, LOGIN_HISTORY_ID, documentId, 1, null)));
+                    authenticatedAccount(teamHeadAccountId), documentId, new ApproveDocumentRequest(1, null)));
             CompletableFuture<Outcome> withdrawal = runAsync(drafterAccountId, () -> documentWithdrawService.withdraw(
-                    new WithdrawDocumentCommand(drafterAccountId, LOGIN_HISTORY_ID, documentId, 1, null)));
+                    authenticatedAccount(drafterAccountId), documentId, new WithdrawDocumentRequest(1, null)));
             return new RaceResult(approval.get(RESULT_WAIT_SECONDS, TimeUnit.SECONDS),
                     withdrawal.get(RESULT_WAIT_SECONDS, TimeUnit.SECONDS));
         } finally {
@@ -288,13 +288,17 @@ class DocumentApproveWithdrawRaceTest {
     private <T> T asAccount(long accountId, Supplier<T> action) {
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
-                new AuthenticatedAccount(accountId, LOGIN_HISTORY_ID), null, List.of()));
+                authenticatedAccount(accountId), null, List.of()));
         SecurityContextHolder.setContext(context);
         try {
             return action.get();
         } finally {
             SecurityContextHolder.clearContext();
         }
+    }
+
+    private AuthenticatedAccount authenticatedAccount(long accountId) {
+        return new AuthenticatedAccount(accountId, LOGIN_HISTORY_ID);
     }
 
     private void waitAtStartLine() {
@@ -343,8 +347,8 @@ class DocumentApproveWithdrawRaceTest {
     private long submittedDocument(long formId) {
         DraftCreatedResponse created = asAccount(drafterAccountId, () -> documentDraftService.createDraft(
                 drafterAccountId, DraftRequestFixture.createRequest(formId, DRAFT_TITLE, DRAFT_BODY, false)));
-        asAccount(drafterAccountId, () -> documentSubmitService.submit(new SubmitDocumentCommand(drafterAccountId,
-                LOGIN_HISTORY_ID, created.documentId(), created.version())));
+        asAccount(drafterAccountId, () -> documentSubmitService.submit(authenticatedAccount(drafterAccountId),
+                created.documentId(), new SubmitDocumentRequest(created.version())));
         return created.documentId();
     }
 

@@ -1,25 +1,21 @@
 package com.groupware.document.web;
 
 import com.groupware.account.AuthenticatedAccount;
-import com.groupware.document.service.approve.ApproveDocumentCommand;
 import com.groupware.document.service.approve.ApproveDocumentRequest;
 import com.groupware.document.service.approve.DocumentApproveService;
 import com.groupware.document.service.approve.DocumentApprovedResponse;
 import com.groupware.document.service.draft.*;
 import com.groupware.document.service.reject.DocumentRejectService;
 import com.groupware.document.service.reject.DocumentRejectedResponse;
-import com.groupware.document.service.reject.RejectDocumentCommand;
 import com.groupware.document.service.reject.RejectDocumentRequest;
 import com.groupware.document.service.submit.ApprovalLinePreviewResponse;
 import com.groupware.document.service.submit.DocumentSubmitService;
 import com.groupware.document.service.submit.DocumentSubmittedResponse;
-import com.groupware.document.service.submit.SubmitDocumentCommand;
 import com.groupware.document.service.submit.SubmitDocumentRequest;
 import com.groupware.document.service.view.DocumentViewResponse;
 import com.groupware.document.service.view.DocumentViewService;
 import com.groupware.document.service.withdraw.DocumentWithdrawService;
 import com.groupware.document.service.withdraw.DocumentWithdrawnResponse;
-import com.groupware.document.service.withdraw.WithdrawDocumentCommand;
 import com.groupware.document.service.withdraw.WithdrawDocumentRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -86,7 +82,7 @@ class DocumentController {
             @PathVariable long documentId,
             @Valid @RequestBody SubmitDocumentRequest request
     ) {
-        return documentSubmitService.submit(new SubmitDocumentCommand(authenticatedAccount, documentId, request));
+        return documentSubmitService.submit(authenticatedAccount, documentId, request);
     }
 
     @PostMapping("/api/documents/{documentId}/resubmit")
@@ -95,7 +91,7 @@ class DocumentController {
             @PathVariable long documentId,
             @Valid @RequestBody SubmitDocumentRequest request
     ) {
-        return documentSubmitService.resubmit(new SubmitDocumentCommand(authenticatedAccount, documentId, request));
+        return documentSubmitService.resubmit(authenticatedAccount, documentId, request);
     }
 
     @PostMapping("/api/documents/{documentId}/approve")
@@ -104,7 +100,7 @@ class DocumentController {
             @PathVariable long documentId,
             @Valid @RequestBody ApproveDocumentRequest request
     ) {
-        return documentApproveService.approve(new ApproveDocumentCommand(authenticatedAccount, documentId, request));
+        return documentApproveService.approve(authenticatedAccount, documentId, request);
     }
 
     @PostMapping("/api/documents/{documentId}/reject")
@@ -113,7 +109,7 @@ class DocumentController {
             @PathVariable long documentId,
             @Valid @RequestBody RejectDocumentRequest request
     ) {
-        return documentRejectService.reject(new RejectDocumentCommand(authenticatedAccount, documentId, request));
+        return documentRejectService.reject(authenticatedAccount, documentId, request);
     }
 
     @PostMapping("/api/documents/{documentId}/withdraw")
@@ -122,6 +118,6 @@ class DocumentController {
             @PathVariable long documentId,
             @Valid @RequestBody WithdrawDocumentRequest request
     ) {
-        return documentWithdrawService.withdraw(new WithdrawDocumentCommand(authenticatedAccount, documentId, request));
+        return documentWithdrawService.withdraw(authenticatedAccount, documentId, request);
     }
 }

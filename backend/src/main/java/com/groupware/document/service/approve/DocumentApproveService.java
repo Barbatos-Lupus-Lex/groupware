@@ -1,6 +1,7 @@
 package com.groupware.document.service.approve;
 
 import com.groupware.account.AccountQueryService;
+import com.groupware.account.AuthenticatedAccount;
 import com.groupware.common.BusinessException;
 import com.groupware.common.ErrorCode;
 import com.groupware.document.domain.*;
@@ -52,12 +53,13 @@ public class DocumentApproveService {
         this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
 
-    public DocumentApprovedResponse approve(ApproveDocumentCommand command) {
+    public DocumentApprovedResponse approve(AuthenticatedAccount authenticatedAccount, long documentId,
+                                            ApproveDocumentRequest request) {
         LocalDateTime approvedAt = LocalDateTime.now(clock);
-        Optional<Long> preparedDepartmentId = prepareNumbering(command.documentId(), approvedAt.getYear());
+        Optional<Long> preparedDepartmentId = prepareNumbering(documentId, approvedAt.getYear());
 
-        return transactionTemplate.execute(
-                status -> approveInTransaction(command, approvedAt, preparedDepartmentId));
+        return transactionTemplate.execute(status -> approveInTransaction(authenticatedAccount, documentId, request,
+                approvedAt, preparedDepartmentId));
     }
 
     private Optional<Long> prepareNumbering(long documentId, int year) {
@@ -66,18 +68,19 @@ public class DocumentApproveService {
         return managingDepartmentId;
     }
 
-    private DocumentApprovedResponse approveInTransaction(ApproveDocumentCommand command, LocalDateTime approvedAt,
+    private DocumentApprovedResponse approveInTransaction(AuthenticatedAccount authenticatedAccount, long documentId,
+                                                          ApproveDocumentRequest request, LocalDateTime approvedAt,
                                                           Optional<Long> preparedDepartmentId) {
-        Document document = getDocument(command.documentId());
-        long employeeId = findApproverEmployeeId(command.accountId());
+        Document document = getDocument(documentId);
+        long employeeId = findApproverEmployeeId(authenticatedAccount.accountId());
         List<Long> proxyEmployeeIds = findProxyEmployeeIds(document, approvedAt);
-        ApprovalProcessType processType = document.checkApprovableBy(employeeId, command.submissionRound(),
+        ApprovalProcessType processType = document.checkApprovableBy(employeeId, request.submissionRound(),
                 proxyEmployeeIds);
 
         ApproverSignature signature = findSignature(employeeId, approvedAt.toLocalDate());
-        ApprovalProcess process = new ApprovalProcess(employeeId, processType, approvedAt, command.opinion(),
+        ApprovalProcess process = new ApprovalProcess(employeeId, processType, approvedAt, request.opinion(),
                 signature);
-        ApprovalOutcome outcome = document.approve(process, command.loginHistoryId());
+        ApprovalOutcome outcome = document.approve(process, authenticatedAccount.loginHistoryId());
         String documentNo = switch (outcome) {
             case ApprovalResult result -> {
                 documentRepository.saveApproval(document, result);

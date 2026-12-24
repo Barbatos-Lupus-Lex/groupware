@@ -1,6 +1,7 @@
 package com.groupware.document.service.reject;
 
 import com.groupware.account.AccountQueryService;
+import com.groupware.account.AuthenticatedAccount;
 import com.groupware.common.BusinessException;
 import com.groupware.common.ErrorCode;
 import com.groupware.document.domain.process.ApprovalProcess;
@@ -30,18 +31,19 @@ public class DocumentRejectService {
     private final Clock clock;
 
     @Transactional
-    public DocumentRejectedResponse reject(RejectDocumentCommand command) {
+    public DocumentRejectedResponse reject(AuthenticatedAccount authenticatedAccount, long documentId,
+                                           RejectDocumentRequest request) {
         LocalDateTime rejectedAt = LocalDateTime.now(clock);
-        Document document = getDocument(command.documentId());
-        long employeeId = findApproverEmployeeId(command.accountId());
+        Document document = getDocument(documentId);
+        long employeeId = findApproverEmployeeId(authenticatedAccount.accountId());
         List<Long> proxyEmployeeIds = findProxyEmployeeIds(document, rejectedAt);
-        ApprovalProcessType processType = document.checkApprovableBy(employeeId, command.submissionRound(),
+        ApprovalProcessType processType = document.checkApprovableBy(employeeId, request.submissionRound(),
                 proxyEmployeeIds);
 
         ApproverSignature signature = findSignature(employeeId, rejectedAt.toLocalDate());
-        ApprovalProcess process = new ApprovalProcess(employeeId, processType, rejectedAt, command.opinion(),
+        ApprovalProcess process = new ApprovalProcess(employeeId, processType, rejectedAt, request.opinion(),
                 signature);
-        RejectionResult result = document.reject(process, command.loginHistoryId());
+        RejectionResult result = document.reject(process, authenticatedAccount.loginHistoryId());
         documentRepository.saveRejection(document, result);
         return new DocumentRejectedResponse(document.getDocumentId(), document.getStatus(),
                 document.getSubmissionRound());
