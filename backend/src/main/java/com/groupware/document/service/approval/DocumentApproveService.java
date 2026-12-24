@@ -1,22 +1,18 @@
-package com.groupware.document.service.approve;
+package com.groupware.document.service.approval;
 
-import com.groupware.account.AccountQueryService;
 import com.groupware.account.AuthenticatedAccount;
 import com.groupware.common.BusinessException;
 import com.groupware.common.ErrorCode;
 import com.groupware.document.domain.*;
-import com.groupware.document.domain.code.ApprovalProcessType;
 import com.groupware.document.domain.process.ApprovalOutcome;
 import com.groupware.document.domain.process.ApprovalProcess;
 import com.groupware.document.domain.process.ApprovalResult;
 import com.groupware.document.domain.process.FinalApproval;
-import com.groupware.document.domain.value.ApproverSignature;
 import com.groupware.document.domain.value.DocumentNumber;
 import com.groupware.document.persistence.DocumentRepository;
 import com.groupware.numbering.NumberingKey;
 import com.groupware.numbering.NumberingService;
 import com.groupware.numbering.NumberingType;
-import com.groupware.organization.EmployeeAffiliation;
 import com.groupware.organization.OrganizationQueryService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -25,27 +21,26 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 
 @Service
 public class DocumentApproveService {
 
-    private final AccountQueryService accountQueryService;
+    private final ApprovalProcessFactory approvalProcessFactory;
     private final OrganizationQueryService organizationQueryService;
     private final DocumentRepository documentRepository;
     private final NumberingService numberingService;
     private final Clock clock;
     private final TransactionTemplate transactionTemplate;
 
-    public DocumentApproveService(AccountQueryService accountQueryService,
+    public DocumentApproveService(ApprovalProcessFactory approvalProcessFactory,
                                   OrganizationQueryService organizationQueryService,
                                   DocumentRepository documentRepository,
                                   NumberingService numberingService,
                                   Clock clock,
                                   PlatformTransactionManager transactionManager) {
-        this.accountQueryService = accountQueryService;
+        this.approvalProcessFactory = approvalProcessFactory;
         this.organizationQueryService = organizationQueryService;
         this.documentRepository = documentRepository;
         this.numberingService = numberingService;
@@ -72,14 +67,8 @@ public class DocumentApproveService {
                                                           ApproveDocumentRequest request, LocalDateTime approvedAt,
                                                           Optional<Long> preparedDepartmentId) {
         Document document = getDocument(documentId);
-        long employeeId = findApproverEmployeeId(authenticatedAccount.accountId());
-        List<Long> proxyEmployeeIds = findProxyEmployeeIds(document, approvedAt);
-        ApprovalProcessType processType = document.checkApprovableBy(employeeId, request.submissionRound(),
-                proxyEmployeeIds);
-
-        ApproverSignature signature = findSignature(employeeId, approvedAt.toLocalDate());
-        ApprovalProcess process = new ApprovalProcess(employeeId, processType, approvedAt, request.opinion(),
-                signature);
+        ApprovalProcess process = approvalProcessFactory.create(document, authenticatedAccount.accountId(),
+                request.submissionRound(), request.opinion(), approvedAt);
         ApprovalOutcome outcome = document.approve(process, authenticatedAccount.loginHistoryId());
         String documentNo = switch (outcome) {
             case ApprovalResult result -> {
@@ -134,24 +123,5 @@ public class DocumentApproveService {
     private Document getDocument(long documentId) {
         return documentRepository.findWithCurrentRoundForUpdate(documentId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.DOCUMENT_NOT_FOUND));
-    }
-
-    private long findApproverEmployeeId(long accountId) {
-        return accountQueryService.findEmployeeIdByAccountId(accountId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.APPROVER_NOT_EMPLOYEE));
-    }
-
-    private List<Long> findProxyEmployeeIds(Document document, LocalDateTime approvedAt) {
-        return document.currentApproverEmployeeId()
-                .map(approverEmployeeId -> organizationQueryService.findProxyEmployeeIds(approverEmployeeId,
-                        approvedAt))
-                .orElse(List.of());
-    }
-
-    private ApproverSignature findSignature(long employeeId, LocalDate baseDate) {
-        EmployeeAffiliation affiliation = organizationQueryService.findAffiliation(employeeId, baseDate)
-                .orElseThrow(() -> new BusinessException(ErrorCode.APPROVER_NOT_AFFILIATED));
-        return new ApproverSignature(affiliation.employeeName(), affiliation.departmentName(),
-                affiliation.gradeName(), affiliation.dutyTitle());
     }
 }

@@ -1,4 +1,4 @@
-package com.groupware.document.service.approve;
+package com.groupware.document.service.approval;
 
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;

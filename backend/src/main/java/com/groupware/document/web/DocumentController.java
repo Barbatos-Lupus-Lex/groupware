@@ -1,13 +1,13 @@
 package com.groupware.document.web;
 
 import com.groupware.account.AuthenticatedAccount;
-import com.groupware.document.service.approve.ApproveDocumentRequest;
-import com.groupware.document.service.approve.DocumentApproveService;
-import com.groupware.document.service.approve.DocumentApprovedResponse;
+import com.groupware.document.service.approval.ApproveDocumentRequest;
+import com.groupware.document.service.approval.DocumentApproveService;
+import com.groupware.document.service.approval.DocumentApprovedResponse;
 import com.groupware.document.service.draft.*;
-import com.groupware.document.service.reject.DocumentRejectService;
-import com.groupware.document.service.reject.DocumentRejectedResponse;
-import com.groupware.document.service.reject.RejectDocumentRequest;
+import com.groupware.document.service.approval.DocumentRejectService;
+import com.groupware.document.service.approval.DocumentRejectedResponse;
+import com.groupware.document.service.approval.RejectDocumentRequest;
 import com.groupware.document.service.submit.ApprovalLinePreviewResponse;
 import com.groupware.document.service.submit.DocumentSubmitService;
 import com.groupware.document.service.submit.DocumentSubmittedResponse;

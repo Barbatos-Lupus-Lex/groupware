@@ -1,4 +1,4 @@
-package com.groupware.document.service.reject;
+package com.groupware.document.service.approval;
 
 import com.groupware.document.domain.code.DocumentStatus;
 
