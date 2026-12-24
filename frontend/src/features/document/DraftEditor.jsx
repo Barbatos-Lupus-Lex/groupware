@@ -4,17 +4,10 @@ import { useSubmitDocument, useUpdateDraft } from '@/features/document/documentA
 import DocumentFields from '@/features/document/DocumentFields.jsx'
 import SubmitDialog from '@/features/document/SubmitDialog.jsx'
 import { useFormTemplate } from '@/features/form/formApi.js'
+import { formatDateTime } from '@/shared/lib/formatDateTime.js'
 import { buttonsVariant } from '@/shared/ui/buttonsVariant.js'
 import ErrorText from '@/shared/ui/ErrorText.jsx'
 import QueryState from '@/shared/ui/QueryState.jsx'
-
-const savedTimeFormat = new Intl.DateTimeFormat('ko-KR', {
-  month: 'long',
-  day: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-})
 
 const ALREADY_SUBMITTED_CODES = ['DOCUMENT_NOT_DRAFT', 'DOCUMENT_NOT_REJECTED']
 
@@ -104,7 +97,7 @@ function DraftEditor({ draft, onReload }) {
           <DocumentFields fields={fields} values={values} onChange={handleChange} />
 
           <p className="text-sm text-ink-mut">
-            {savedTimeFormat.format(new Date(saved.workingSavedAt))}에 저장됨
+            {formatDateTime(saved.workingSavedAt)}에 저장됨
           </p>
 
           {changed && <p className="text-sm">저장하지 않은 내용이 있습니다.</p>}

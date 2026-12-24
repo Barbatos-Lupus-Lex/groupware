@@ -81,7 +81,7 @@
         JOIN   employee AS ae
         ON     ae.employee_id = al.approver_employee_id
         <include refid="pendingApprovalWhere"/>
-        ORDER BY al.arrived_at, d.document_id
+        ORDER BY d.urgent DESC, al.arrived_at, d.document_id
         LIMIT  #{limit} OFFSET #{offset}
     </select>
 
