@@ -243,6 +243,25 @@ public class DocumentBoxControllerTest {
     }
 
     @Test
+    @DisplayName("긴급 문서는 나중에 도착해도 일반 문서보다 먼저 나오고, 긴급끼리와 일반끼리는 도착이 오래된 것부터 나온다.")
+    void urgentDocumentsComeFirstInPending() throws Exception {
+        long first = submittedDocument("첫째");
+        long second = submittedDocument("둘째");
+        long firstUrgent = submittedUrgentDocument("긴급 첫째");
+        long secondUrgent = submittedUrgentDocument("긴급 둘째");
+
+        list(teamHeadAccountId, PENDING + "?page=0&size=2")
+                .andExpect(jsonPath("$.totalCount").value(4))
+                .andExpect(jsonPath("$.items[0].documentId").value(firstUrgent))
+                .andExpect(jsonPath("$.items[0].urgent").value(true))
+                .andExpect(jsonPath("$.items[1].documentId").value(secondUrgent));
+        list(teamHeadAccountId, PENDING + "?page=1&size=2")
+                .andExpect(jsonPath("$.items[0].documentId").value(first))
+                .andExpect(jsonPath("$.items[0].urgent").value(false))
+                .andExpect(jsonPath("$.items[1].documentId").value(second));
+    }
+
+    @Test
     @DisplayName("page가 음수이거나 size가 0·51이거나 숫자가 아니면 400 INVALID_REQUEST다.")
     void invalidPagingIsBadRequest() throws Exception {
         for (String query : List.of("?page=-1", "?size=0", "?size=51", "?page=abc")) {
@@ -267,9 +286,13 @@ public class DocumentBoxControllerTest {
     }
 
     private long draft(String title) throws Exception {
+        return draft(title, false);
+    }
+
+    private long draft(String title, boolean urgent) throws Exception {
         String body = """
-                {"formId": %d, "title": "%s", "workingContent": {"body": "본문입니다."}, "urgent": false}"""
-                .formatted(formId, title);
+                {"formId": %d, "title": "%s", "workingContent": {"body": "본문입니다."}, "urgent": %b}"""
+                .formatted(formId, title, urgent);
         MvcResult result = mockMvc.perform(post("/api/documents")
                         .with(csrf())
                         .with(authentication(loggedIn(drafterAccountId)))
@@ -281,7 +304,14 @@ public class DocumentBoxControllerTest {
     }
 
     private long submittedDocument(String title) throws Exception {
-        long documentId = draft(title);
+        return submitted(draft(title));
+    }
+
+    private long submittedUrgentDocument(String title) throws Exception {
+        return submitted(draft(title, true));
+    }
+
+    private long submitted(long documentId) throws Exception {
         mockMvc.perform(post("/api/documents/" + documentId + "/submit")
                         .with(csrf())
                         .with(authentication(loggedIn(drafterAccountId)))
