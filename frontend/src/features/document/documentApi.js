@@ -4,6 +4,7 @@ import { http } from '@/shared/lib/http.js'
 export const documentKeys = {
   mine: ['documents', 'mine'],
   pendingApprovals: ['documents', 'pending-approvals'],
+  view: (documentId) => ['documents', 'view', documentId],
   draft: (documentId) => ['documents', 'draft', documentId],
   approvalLinePreview: (documentId) => ['documents', 'approval-line-preview', documentId],
 }
@@ -27,6 +28,51 @@ export function useMyDocuments(pageNumber) {
       return response.data
     },
     placeholderData: keepPreviousData,
+  })
+}
+
+export function useDocument(documentId) {
+  return useQuery({
+    queryKey: documentKeys.view(documentId),
+    queryFn: async () => {
+      const response = await http.get(`/documents/${documentId}`)
+      return response.data
+    },
+    enabled: documentId !== null,
+  })
+}
+
+export function useProcessApproval(documentId) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ action, submissionRound, opinion }) => {
+      const response = await http.post(`/documents/${documentId}/${action}`, { submissionRound, opinion })
+      return response.data
+    },
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: documentKeys.view(documentId) }),
+        queryClient.invalidateQueries({ queryKey: documentKeys.pendingApprovals }),
+        queryClient.invalidateQueries({ queryKey: documentKeys.mine }),
+      ]),
+    onError: () => {
+      queryClient.invalidateQueries({ queryKey: documentKeys.view(documentId) })
+    },
+  })
+}
+
+export function useWithdrawDocument() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ documentId, submissionRound }) => {
+      const response = await http.post(`/documents/${documentId}/withdraw`, { submissionRound })
+      return response.data
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: documentKeys.mine }),
+    onError: (error, { documentId }) => {
+      queryClient.invalidateQueries({ queryKey: documentKeys.view(documentId) })
+      queryClient.invalidateQueries({ queryKey: documentKeys.mine })
+    },
   })
 }
 
@@ -85,10 +131,12 @@ export function useSubmitDocument(documentId, documentStatus) {
       const response = await http.post(`/documents/${documentId}/${action}`, { version })
       return response.data
     },
-    onSuccess: () =>
-      Promise.all([
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: documentKeys.view(documentId) })
+      return Promise.all([
         queryClient.invalidateQueries({ queryKey: documentKeys.mine }),
         queryClient.invalidateQueries({ queryKey: documentKeys.pendingApprovals }),
-      ]),
+      ])
+    },
   })
 }

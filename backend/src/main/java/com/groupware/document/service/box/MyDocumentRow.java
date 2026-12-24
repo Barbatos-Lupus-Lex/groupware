@@ -11,10 +11,15 @@ record MyDocumentRow(
         String formName,
         DocumentStatus documentStatus,
         boolean urgent,
+        Integer submissionRound,
         LocalDateTime lastSubmittedAt,
         LocalDateTime completedAt,
         LocalDateTime updatedAt,
         String currentApproverName,
-        LocalDateTime currentArrivedAt
+        LocalDateTime currentArrivedAt,
+        boolean approvalStarted
 ) {
+    boolean isWithdrawable() {
+        return documentStatus == DocumentStatus.IN_PROGRESS && !approvalStarted;
+    }
 }

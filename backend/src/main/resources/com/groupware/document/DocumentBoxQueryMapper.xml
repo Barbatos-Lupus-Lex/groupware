@@ -25,11 +25,13 @@
             <arg column="form_name" name="formName" javaType="string"/>
             <arg column="document_status" name="documentStatus" javaType="com.groupware.document.domain.code.DocumentStatus"/>
             <arg column="urgent" name="urgent" javaType="_boolean" typeHandler="com.groupware.common.YesNoBooleanTypeHandler"/>
+            <arg column="submission_round" name="submissionRound" javaType="java.lang.Integer"/>
             <arg column="last_submitted_at" name="lastSubmittedAt" javaType="java.time.LocalDateTime"/>
             <arg column="completed_at" name="completedAt" javaType="java.time.LocalDateTime"/>
             <arg column="updated_at" name="updatedAt" javaType="java.time.LocalDateTime"/>
             <arg column="current_approver_name" name="currentApproverName" javaType="string"/>
             <arg column="current_arrived_at" name="currentArrivedAt" javaType="java.time.LocalDateTime"/>
+            <arg column="approval_started" name="approvalStarted" javaType="_boolean"/>
         </constructor>
     </resultMap>
 
@@ -98,11 +100,19 @@
         fv.form_name,
         d.document_status,
         d.urgent,
+        d.submission_round,
         d.last_submitted_at,
         d.completed_at,
         d.updated_at,
         ce.employee_name AS current_approver_name,
-        cal.arrived_at AS current_arrived_at
+        cal.arrived_at AS current_arrived_at,
+        EXISTS (
+        SELECT 1
+        FROM   approval_line AS aal
+        WHERE  aal.document_id = d.document_id
+        AND    aal.submission_round = d.submission_round
+        AND    aal.approval_line_status = 'APPROVED'
+        ) AS approval_started
         FROM   document AS d
         LEFT JOIN document_version AS dv
         ON     dv.document_id = d.document_id

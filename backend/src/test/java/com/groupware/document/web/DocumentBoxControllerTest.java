@@ -196,6 +196,8 @@ public class DocumentBoxControllerTest {
                 .andExpect(jsonPath("$.totalCount").value(2))
                 .andExpect(jsonPath("$.items[0].documentId").value(draftId))
                 .andExpect(jsonPath("$.items[0].documentStatus").value("DRAFT"))
+                .andExpect(jsonPath("$.items[0].submissionRound").value(nullValue()))
+                .andExpect(jsonPath("$.items[0].withdrawable").value(false))
                 .andExpect(jsonPath("$.items[1].documentId").value(submittedId))
                 .andExpect(jsonPath("$.items[1].documentStatus").value("IN_PROGRESS"))
                 .andExpect(jsonPath("$.items[1].currentApproverName").value("팀장A"))
@@ -203,6 +205,45 @@ public class DocumentBoxControllerTest {
                 .andExpect(jsonPath("$.items[1].delayed").value(false));
         list(teamHeadAccountId, MINE)
                 .andExpect(jsonPath("$.totalCount").value(0));
+    }
+
+    @Test
+    @DisplayName("내 문서는 아무도 승인하지 않은 동안에만 회수할 수 있다(withdrawable true)고 알려 주고, 그 값은 문서 보기와 같다.")
+    void mineTellsWithdrawableUntilFirstApproval() throws Exception {
+        long documentId = submittedDocument("휴가 신청");
+
+        list(drafterAccountId, MINE)
+                .andExpect(jsonPath("$.items[0].submissionRound").value(1))
+                .andExpect(jsonPath("$.items[0].withdrawable").value(true));
+        view(drafterAccountId, documentId)
+                .andExpect(jsonPath("$.viewer.withdrawable").value(true));
+
+        approve(teamHeadAccountId, documentId).andExpect(status().isOk());
+
+        list(drafterAccountId, MINE)
+                .andExpect(jsonPath("$.items[0].withdrawable").value(false));
+        view(drafterAccountId, documentId)
+                .andExpect(jsonPath("$.viewer.withdrawable").value(false));
+    }
+
+    @Test
+    @DisplayName("1회차에 승인이 있었어도 반려된 뒤 재상신하면, 2회차에는 승인이 없으므로 내 문서와 문서 보기 모두 회수할 수 있다고 알려 준다.")
+    void approvalInEarlierRoundDoesNotBlockWithdrawal() throws Exception {
+        long documentId = submittedDocument("휴가 신청");
+        approve(teamHeadAccountId, documentId).andExpect(status().isOk());
+        reject(officeHeadAccountId, documentId).andExpect(status().isOk());
+
+        list(drafterAccountId, MINE)
+                .andExpect(jsonPath("$.items[0].documentStatus").value("REJECTED"))
+                .andExpect(jsonPath("$.items[0].withdrawable").value(false));
+
+        resubmit(drafterAccountId, documentId).andExpect(status().isOk());
+
+        list(drafterAccountId, MINE)
+                .andExpect(jsonPath("$.items[0].submissionRound").value(2))
+                .andExpect(jsonPath("$.items[0].withdrawable").value(true));
+        view(drafterAccountId, documentId)
+                .andExpect(jsonPath("$.viewer.withdrawable").value(true));
     }
 
     @Test
@@ -335,6 +376,24 @@ public class DocumentBoxControllerTest {
                 .with(authentication(loggedIn(accountId)))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"submissionRound\": 1}"));
+    }
+
+    private ResultActions reject(long accountId, long documentId) throws Exception {
+        return mockMvc.perform(post("/api/documents/" + documentId + "/reject")
+                .with(csrf())
+                .with(authentication(loggedIn(accountId)))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"submissionRound\": 1, \"opinion\": \"날짜를 다시 확인해 주세요.\"}"));
+    }
+
+    private ResultActions resubmit(long accountId, long documentId) throws Exception {
+        Integer version = jdbcTemplate.queryForObject(
+                "SELECT version FROM document WHERE document_id = ?", Integer.class, documentId);
+        return mockMvc.perform(post("/api/documents/" + documentId + "/resubmit")
+                .with(csrf())
+                .with(authentication(loggedIn(accountId)))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"version\": %d}".formatted(version)));
     }
 
     private ResultActions withdraw(long accountId, long documentId) throws Exception {

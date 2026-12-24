@@ -1,7 +1,11 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
-import { useMyDocuments } from '@/features/document/documentApi.js'
+import { useMyDocuments, useWithdrawDocument } from '@/features/document/documentApi.js'
 import DocumentProgress from '@/features/document/DocumentProgress.jsx'
 import DocumentTitleCell from '@/features/document/DocumentTitleCell.jsx'
+import WithdrawDialog from '@/features/document/WithdrawDialog.jsx'
+import WithdrawResult from '@/features/document/WithdrawResult.jsx'
+import { cn } from '@/shared/lib/cn.js'
 import { formatDateTime } from '@/shared/lib/formatDateTime.js'
 import { usePageNumber } from '@/shared/lib/usePageNumber.js'
 import { buttonsVariant } from '@/shared/ui/buttonsVariant.js'
@@ -11,7 +15,7 @@ import Pagination from '@/shared/ui/Pagination.jsx'
 import QueryState from '@/shared/ui/QueryState.jsx'
 import TableCell from '@/shared/ui/TableCell.jsx'
 
-const HEADERS = ['제목', '진행 상황', '최근 변경', '문서 번호', '양식']
+const HEADERS = ['제목', '진행 상황', '최근 변경', '문서 번호', '양식', '회수']
 
 function documentPath(item) {
   if (item.documentStatus === 'DRAFT') {
@@ -21,9 +25,18 @@ function documentPath(item) {
 }
 
 function MyDocumentsPage() {
+  const [confirmingItem, setConfirmingItem] = useState(null)
   const pageNumber = usePageNumber()
   const documents = useMyDocuments(pageNumber)
+  const withdrawDocument = useWithdrawDocument()
   const items = documents.data?.items ?? []
+
+  function handleConfirm() {
+    setConfirmingItem(null)
+    withdrawDocument.mutate(confirmingItem, {
+      onSettled: () => window.scrollTo(0, 0),
+    })
+  }
 
   return (
     <section className="space-y-4">
@@ -44,8 +57,18 @@ function MyDocumentsPage() {
         </>
       )}
 
+      <WithdrawResult withdrawDocument={withdrawDocument} />
+
+      {confirmingItem && (
+        <WithdrawDialog
+          documentTitle={confirmingItem.title}
+          onConfirm={handleConfirm}
+          onClose={() => setConfirmingItem(null)}
+        />
+      )}
+
       {items.length > 0 && (
-        <DataTable headers={HEADERS} updating={documents.isPlaceholderData}>
+        <DataTable headers={HEADERS} updating={documents.isPlaceholderData || withdrawDocument.isPending}>
           {items.map((item) => (
             <tr key={item.documentId}>
               <DocumentTitleCell to={documentPath(item)} title={item.title} urgent={item.urgent} />
@@ -60,6 +83,19 @@ function MyDocumentsPage() {
               <TableCell>{formatDateTime(item.updatedAt)}</TableCell>
               <TableCell>{item.documentNo ?? '-'}</TableCell>
               <TableCell>{item.formName}</TableCell>
+              <TableCell className="py-2">
+                {item.withdrawable && (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingItem(item)}
+                    disabled={withdrawDocument.isPending}
+                    aria-label={`회수 ${item.title}`}
+                    className={cn(buttonsVariant({ intent: 'secondary' }), 'px-3 py-1 text-sm')}
+                  >
+                    회수
+                  </button>
+                )}
+              </TableCell>
             </tr>
           ))}
         </DataTable>
