@@ -4,6 +4,7 @@ import ApprovalLine from '@/features/document/ApprovalLine.jsx'
 import ApprovalSection from '@/features/document/ApprovalSection.jsx'
 import { useDocument } from '@/features/document/documentApi.js'
 import DocumentHeader from '@/features/document/DocumentHeader.jsx'
+import PastRounds from '@/features/document/PastRounds.jsx'
 import WithdrawButton from '@/features/document/WithdrawButton.jsx'
 import { buttonsVariant } from '@/shared/ui/buttonsVariant.js'
 import ErrorText from '@/shared/ui/ErrorText.jsx'
@@ -46,6 +47,7 @@ function DocumentPage() {
             </div>
           )}
           {lines.length > 0 && <ApprovalLine lines={lines} />}
+          {view.rounds.length > 1 && <PastRounds rounds={view.rounds.slice(1)} />}
           <p className="min-h-40 rounded-md border border-line bg-white p-4 whitespace-pre-wrap wrap-anywhere">
             {view.body}
           </p>
