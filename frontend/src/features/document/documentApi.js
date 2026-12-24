@@ -42,6 +42,25 @@ export function useDocument(documentId) {
   })
 }
 
+export function useProcessApproval(documentId) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ action, submissionRound, opinion }) => {
+      const response = await http.post(`/documents/${documentId}/${action}`, { submissionRound, opinion })
+      return response.data
+    },
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: documentKeys.view(documentId) }),
+        queryClient.invalidateQueries({ queryKey: documentKeys.pendingApprovals }),
+        queryClient.invalidateQueries({ queryKey: documentKeys.mine }),
+      ]),
+    onError: () => {
+      queryClient.invalidateQueries({ queryKey: documentKeys.view(documentId) })
+    },
+  })
+}
+
 export function useCreateDraft() {
   const queryClient = useQueryClient() //캐시를 관리하는 객체를 꺼내는 함수이다.
   return useMutation({

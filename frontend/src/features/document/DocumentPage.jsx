@@ -1,5 +1,6 @@
 import { useParams } from 'react-router'
 import ApprovalLine from '@/features/document/ApprovalLine.jsx'
+import ApprovalSection from '@/features/document/ApprovalSection.jsx'
 import { useDocument } from '@/features/document/documentApi.js'
 import DocumentHeader from '@/features/document/DocumentHeader.jsx'
 import ErrorText from '@/shared/ui/ErrorText.jsx'
@@ -33,6 +34,7 @@ function DocumentPage() {
           <p className="min-h-40 rounded-md border border-line bg-white p-4 whitespace-pre-wrap wrap-anywhere">
             {view.body}
           </p>
+          <ApprovalSection key={view.documentId} view={view} lines={lines} />
         </>
       )}
     </section>
