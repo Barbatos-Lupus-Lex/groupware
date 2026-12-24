@@ -3,9 +3,11 @@ import { useMyDocuments } from '@/features/document/documentApi.js'
 import DocumentProgress from '@/features/document/DocumentProgress.jsx'
 import DocumentTitleCell from '@/features/document/DocumentTitleCell.jsx'
 import { formatDateTime } from '@/shared/lib/formatDateTime.js'
+import { usePageNumber } from '@/shared/lib/usePageNumber.js'
 import { buttonsVariant } from '@/shared/ui/buttonsVariant.js'
 import DataTable from '@/shared/ui/DataTable.jsx'
 import ErrorText from '@/shared/ui/ErrorText.jsx'
+import Pagination from '@/shared/ui/Pagination.jsx'
 import QueryState from '@/shared/ui/QueryState.jsx'
 import TableCell from '@/shared/ui/TableCell.jsx'
 
@@ -19,7 +21,8 @@ function documentPath(item) {
 }
 
 function MyDocumentsPage() {
-  const documents = useMyDocuments()
+  const pageNumber = usePageNumber()
+  const documents = useMyDocuments(pageNumber)
   const items = documents.data?.items ?? []
 
   return (
@@ -32,7 +35,7 @@ function MyDocumentsPage() {
 
       {documents.isRefetchError && <ErrorText>{documents.error.message}</ErrorText>}
 
-      {documents.data && items.length === 0 && (
+      {documents.data?.totalCount === 0 && (
         <>
           <p>작성한 문서가 없습니다.</p>
           <Link to="/documents/new" className={buttonsVariant()}>
@@ -42,7 +45,7 @@ function MyDocumentsPage() {
       )}
 
       {items.length > 0 && (
-        <DataTable headers={HEADERS}>
+        <DataTable headers={HEADERS} updating={documents.isPlaceholderData}>
           {items.map((item) => (
             <tr key={item.documentId}>
               <DocumentTitleCell to={documentPath(item)} title={item.title} urgent={item.urgent} />
@@ -60,6 +63,14 @@ function MyDocumentsPage() {
             </tr>
           ))}
         </DataTable>
+      )}
+
+      {documents.data && (
+        <Pagination
+          pageNumber={pageNumber}
+          totalCount={documents.data.totalCount}
+          size={documents.data.size}
+        />
       )}
     </section>
   )

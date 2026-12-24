@@ -1,6 +1,11 @@
-function DataTable({ headers, children }) {
+import { cn } from '@/shared/lib/cn.js'
+
+function DataTable({ headers, updating, children }) {
   return (
-    <div className="overflow-x-auto rounded-md border border-line bg-white">
+    <div
+      aria-busy={updating}
+      className={cn('overflow-x-auto rounded-md border border-line bg-white', updating && 'opacity-50')}
+    >
       <table className="w-full text-left">
         <thead className="border-b border-line bg-surface text-sm whitespace-nowrap text-ink-mut">
         <tr>

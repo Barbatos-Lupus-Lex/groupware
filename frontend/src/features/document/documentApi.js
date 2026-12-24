@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { http } from '@/shared/lib/http.js'
 
 export const documentKeys = {
@@ -8,23 +8,25 @@ export const documentKeys = {
   approvalLinePreview: (documentId) => ['documents', 'approval-line-preview', documentId],
 }
 
-export function usePendingApprovals() {
+export function usePendingApprovals(pageNumber) {
   return useQuery({
-    queryKey: documentKeys.pendingApprovals,
+    queryKey: [...documentKeys.pendingApprovals, pageNumber],
     queryFn: async () => {
-      const response = await http.get('/approvals/pending')
+      const response = await http.get('/approvals/pending', { params: { page: pageNumber - 1 } })
       return response.data
     },
+    placeholderData: keepPreviousData,
   })
 }
 
-export function useMyDocuments() {
+export function useMyDocuments(pageNumber) {
   return useQuery({
-    queryKey: documentKeys.mine,
+    queryKey: [...documentKeys.mine, pageNumber],
     queryFn: async () => {
-      const response = await http.get('/documents/mine')
+      const response = await http.get('/documents/mine', { params: { page: pageNumber - 1 } })
       return response.data
     },
+    placeholderData: keepPreviousData,
   })
 }
 
