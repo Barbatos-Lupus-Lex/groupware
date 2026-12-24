@@ -1,6 +1,5 @@
 import { ACTION_NAMES } from '@/features/document/approvalActions.js'
-import { buttonsVariant } from '@/shared/ui/buttonsVariant.js'
-import Dialog from '@/shared/ui/Dialog.jsx'
+import ConfirmDialog from '@/shared/ui/ConfirmDialog.jsx'
 
 function describeResult(action, drafterName, nextApproverName) {
   if (action === 'reject') {
@@ -17,7 +16,12 @@ function ApprovalDialog({ action, view, lines, onConfirm, onClose }) {
   const nextLine = lines.find((line) => line.approvalLineStatus === 'WAITING')
 
   return (
-    <Dialog title={`${ACTION_NAMES[action]}할까요?`} onClose={onClose}>
+    <ConfirmDialog
+      title={`${ACTION_NAMES[action]}할까요?`}
+      confirmText={ACTION_NAMES[action]}
+      onConfirm={onConfirm}
+      onClose={onClose}
+    >
       {view.viewer.availability === 'PROXY' && (
         <p className="wrap-anywhere">{currentLine.approverName}의 대결자로 처리합니다.</p>
       )}
@@ -25,16 +29,7 @@ function ApprovalDialog({ action, view, lines, onConfirm, onClose }) {
         {describeResult(action, view.drafter.name, nextLine?.approverName)}
       </p>
       <p>처리한 뒤에는 되돌릴 수 없습니다.</p>
-
-      <form method="dialog" className="flex justify-end gap-2">
-        <button type="submit" className={buttonsVariant({ intent: 'secondary' })}>
-          취소
-        </button>
-        <button type="button" onClick={onConfirm} className={buttonsVariant()}>
-          {ACTION_NAMES[action]}
-        </button>
-      </form>
-    </Dialog>
+    </ConfirmDialog>
   )
 }
 
