@@ -1,6 +1,6 @@
 import { cva } from 'class-variance-authority'
 
-const badgeVariant = cva('inline-block rounded border px-1.5 text-sm whitespace-nowrap', {
+const badgeVariant = cva('inline-block max-w-full rounded border px-1.5 text-sm break-keep wrap-break-word', {
   variants: {
     tone: {
       alert: 'border-red-700 text-red-700',

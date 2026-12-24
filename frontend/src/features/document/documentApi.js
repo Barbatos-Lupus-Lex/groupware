@@ -4,6 +4,7 @@ import { http } from '@/shared/lib/http.js'
 export const documentKeys = {
   mine: ['documents', 'mine'],
   pendingApprovals: ['documents', 'pending-approvals'],
+  view: (documentId) => ['documents', 'view', documentId],
   draft: (documentId) => ['documents', 'draft', documentId],
   approvalLinePreview: (documentId) => ['documents', 'approval-line-preview', documentId],
 }
@@ -27,6 +28,17 @@ export function useMyDocuments(pageNumber) {
       return response.data
     },
     placeholderData: keepPreviousData,
+  })
+}
+
+export function useDocument(documentId) {
+  return useQuery({
+    queryKey: documentKeys.view(documentId),
+    queryFn: async () => {
+      const response = await http.get(`/documents/${documentId}`)
+      return response.data
+    },
+    enabled: documentId !== null,
   })
 }
 

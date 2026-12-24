@@ -14,6 +14,10 @@ function DocumentProgress({ status, approverName, waitingDays, delayed }) {
     return statusName
   }
 
+  if (waitingDays === undefined) {
+    return `${statusName} · ${approverName} 차례`
+  }
+
   return (
     <>
       {statusName} · {approverName} 차례 · <WaitingDays days={waitingDays} delayed={delayed} />
