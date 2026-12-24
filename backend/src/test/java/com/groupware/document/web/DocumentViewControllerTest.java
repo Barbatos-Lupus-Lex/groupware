@@ -169,6 +169,23 @@ public class DocumentViewControllerTest {
     }
 
     @Test
+    @DisplayName("팀장의 대결자가 승인한 결재 단계에는 처리한 대결자의 서명과 원래 결재자인 팀장의 이름이 함께 온다.")
+    void proxyApprovedLineShowsSignerAndOriginalApprover() throws Exception {
+        long documentId = submittedDocument();
+        LocalDateTime startAt = LocalDateTime.now(clock);
+        organization.proxy(teamHeadId, proxyId, startAt, startAt.plusDays(1), null);
+        approve(proxyAccountId, documentId)
+                .andExpect(status().isOk());
+
+        view(drafterAccountId, documentId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rounds[0].lines[0].approvalLineStatus").value("APPROVED"))
+                .andExpect(jsonPath("$.rounds[0].lines[0].approvalProcessType").value("PROXY"))
+                .andExpect(jsonPath("$.rounds[0].lines[0].signer.name").value("대결자D"))
+                .andExpect(jsonPath("$.rounds[0].lines[0].approverName").value("팀장A"));
+    }
+
+    @Test
     @DisplayName("팀장의 대결 배정이 둘 겹치면 팀장은 겹침 안내와 함께 본인 처리를, 대결자는 처리할 수 없다는 안내를 받고 문서는 볼 수 있다.")
     void overlappedProxyAssignmentsShowNotices() throws Exception {
         long documentId = submittedDocument();

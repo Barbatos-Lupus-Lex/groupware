@@ -72,7 +72,9 @@
         al.step_department_name,
         al.step_duty_name,
         al.approval_line_status,
-        CASE WHEN al.approval_line_status IN ('WAITING', 'CURRENT') THEN e.employee_name END AS approver_name,
+        CASE WHEN al.approval_line_status IN ('WAITING', 'CURRENT')
+        OR al.approval_process_type = 'PROXY'
+        THEN e.employee_name END AS approver_name,
         al.approval_process_type,
         al.signer_name,
         al.signer_department_name,
