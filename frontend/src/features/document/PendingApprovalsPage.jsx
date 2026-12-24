@@ -1,5 +1,5 @@
-import { Link } from 'react-router'
 import { usePendingApprovals } from '@/features/document/documentApi.js'
+import DocumentTitleCell from '@/features/document/DocumentTitleCell.jsx'
 import WaitingDays from '@/features/document/WaitingDays.jsx'
 import { formatDateTime } from '@/shared/lib/formatDateTime.js'
 import Badge from '@/shared/ui/Badge.jsx'
@@ -30,19 +30,10 @@ function PendingApprovalsPage() {
         <DataTable headers={HEADERS}>
           {items.map((item) => (
             <tr key={item.documentId}>
-              <TableCell className="w-full min-w-44 whitespace-normal">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <Link
-                    to={`/documents/${item.documentId}`}
-                    className="font-semibold break-keep wrap-anywhere hover:underline"
-                  >
-                    {item.title}
-                  </Link>
-                  {item.urgent && <Badge tone="alert">긴급</Badge>}
-                  {item.submissionRound > 1 && <Badge>재상신</Badge>}
-                  {item.originalApproverName && <Badge>{item.originalApproverName} 대결</Badge>}
-                </div>
-              </TableCell>
+              <DocumentTitleCell to={`/documents/${item.documentId}`} title={item.title} urgent={item.urgent}>
+                {item.submissionRound > 1 && <Badge>재상신</Badge>}
+                {item.originalApproverName && <Badge>{item.originalApproverName} 대결</Badge>}
+              </DocumentTitleCell>
               <TableCell>
                 <WaitingDays days={item.waitingDays} delayed={item.delayed} />
               </TableCell>
