@@ -1,5 +1,6 @@
 import { useApprovalLinePreview } from '@/features/document/documentApi.js'
 import { cn } from '@/shared/lib/cn.js'
+import { formatDateTime } from '@/shared/lib/formatDateTime.js'
 import { buttonsVariant } from '@/shared/ui/buttonsVariant.js'
 import ErrorText from '@/shared/ui/ErrorText.jsx'
 import QueryState from '@/shared/ui/QueryState.jsx'
@@ -10,14 +11,6 @@ const APPROVER_TYPE_NAMES = {
   PARENT_HEAD: '상위 부서장',
   DRAFTER: '본인 결재',
 }
-
-const calculatedTimeFormat = new Intl.DateTimeFormat('ko-KR', {
-  month: 'long',
-  day: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-})
 
 function approverText(step) {
   const typeName = APPROVER_TYPE_NAMES[step.approverType]
@@ -38,7 +31,7 @@ function ApprovalLinePreview({ documentId }) {
         {preview.data && (
           <>
             <p className="text-sm text-ink-mut">
-              {calculatedTimeFormat.format(new Date(preview.data.calculatedAt))}에 계산함
+              {formatDateTime(preview.data.calculatedAt)}에 계산함
             </p>
             <button
               type="button"
