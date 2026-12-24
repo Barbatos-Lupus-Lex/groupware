@@ -2,6 +2,7 @@ import { useLocation, useParams } from 'react-router'
 import ApprovalLinePreview from '@/features/document/ApprovalLinePreview.jsx'
 import { useDraft } from '@/features/document/documentApi.js'
 import DraftEditor from '@/features/document/DraftEditor.jsx'
+import RejectionNotice from '@/features/document/RejectionNotice.jsx'
 import ErrorText from '@/shared/ui/ErrorText.jsx'
 import QueryState from '@/shared/ui/QueryState.jsx'
 
@@ -25,6 +26,7 @@ function EditDocumentPage() {
       {draft.data && (
         <>
           {location.state?.withdrawn && <p>회수했습니다. 고친 뒤 다시 상신해 주세요.</p>}
+          {draft.data.documentStatus === 'REJECTED' && <RejectionNotice documentId={documentId} />}
           <ApprovalLinePreview documentId={documentId} />
           <DraftEditor key={draft.dataUpdatedAt} draft={draft.data} onReload={() => draft.refetch()} />
         </>
