@@ -1,4 +1,4 @@
-import { useParams } from 'react-router'
+import { useLocation, useParams } from 'react-router'
 import ApprovalLinePreview from '@/features/document/ApprovalLinePreview.jsx'
 import { useDraft } from '@/features/document/documentApi.js'
 import DraftEditor from '@/features/document/DraftEditor.jsx'
@@ -7,6 +7,7 @@ import QueryState from '@/shared/ui/QueryState.jsx'
 
 function EditDocumentPage() {
   const params = useParams()
+  const location = useLocation()
   const documentId = Number(params.documentId)
   const isDocumentId = Number.isSafeInteger(documentId) && documentId > 0
   const draft = useDraft(isDocumentId ? documentId : null)
@@ -23,6 +24,7 @@ function EditDocumentPage() {
 
       {draft.data && (
         <>
+          {location.state?.withdrawn && <p>회수했습니다. 고친 뒤 다시 상신해 주세요.</p>}
           <ApprovalLinePreview documentId={documentId} />
           <DraftEditor key={draft.dataUpdatedAt} draft={draft.data} onReload={() => draft.refetch()} />
         </>

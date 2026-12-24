@@ -61,6 +61,21 @@ export function useProcessApproval(documentId) {
   })
 }
 
+export function useWithdrawDocument() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ documentId, submissionRound }) => {
+      const response = await http.post(`/documents/${documentId}/withdraw`, { submissionRound })
+      return response.data
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: documentKeys.mine }),
+    onError: (error, { documentId }) => {
+      queryClient.invalidateQueries({ queryKey: documentKeys.view(documentId) })
+      queryClient.invalidateQueries({ queryKey: documentKeys.mine })
+    },
+  })
+}
+
 export function useCreateDraft() {
   const queryClient = useQueryClient() //캐시를 관리하는 객체를 꺼내는 함수이다.
   return useMutation({
@@ -116,10 +131,12 @@ export function useSubmitDocument(documentId, documentStatus) {
       const response = await http.post(`/documents/${documentId}/${action}`, { version })
       return response.data
     },
-    onSuccess: () =>
-      Promise.all([
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: documentKeys.view(documentId) })
+      return Promise.all([
         queryClient.invalidateQueries({ queryKey: documentKeys.mine }),
         queryClient.invalidateQueries({ queryKey: documentKeys.pendingApprovals }),
-      ]),
+      ])
+    },
   })
 }

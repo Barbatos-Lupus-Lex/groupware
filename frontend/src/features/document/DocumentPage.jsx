@@ -1,8 +1,10 @@
+import { Fragment } from 'react'
 import { useParams } from 'react-router'
 import ApprovalLine from '@/features/document/ApprovalLine.jsx'
 import ApprovalSection from '@/features/document/ApprovalSection.jsx'
 import { useDocument } from '@/features/document/documentApi.js'
 import DocumentHeader from '@/features/document/DocumentHeader.jsx'
+import WithdrawButton from '@/features/document/WithdrawButton.jsx'
 import ErrorText from '@/shared/ui/ErrorText.jsx'
 import QueryState from '@/shared/ui/QueryState.jsx'
 
@@ -28,14 +30,15 @@ function DocumentPage() {
       {documentView.isRefetchError && <ErrorText>{documentView.error.message}</ErrorText>}
 
       {view && (
-        <>
+        <Fragment key={view.documentId}>
           <DocumentHeader view={view} approverName={currentLine?.approverName} />
+          <WithdrawButton view={view} />
           {lines.length > 0 && <ApprovalLine lines={lines} />}
           <p className="min-h-40 rounded-md border border-line bg-white p-4 whitespace-pre-wrap wrap-anywhere">
             {view.body}
           </p>
-          <ApprovalSection key={view.documentId} view={view} lines={lines} />
-        </>
+          <ApprovalSection view={view} lines={lines} />
+        </Fragment>
       )}
     </section>
   )
