@@ -8,6 +8,16 @@ export const documentKeys = {
   approvalLinePreview: (documentId) => ['documents', 'approval-line-preview', documentId],
 }
 
+export function usePendingApprovals() {
+  return useQuery({
+    queryKey: documentKeys.pendingApprovals,
+    queryFn: async () => {
+      const response = await http.get('/approvals/pending')
+      return response.data
+    },
+  })
+}
+
 export function useCreateDraft() {
   const queryClient = useQueryClient() //캐시를 관리하는 객체를 꺼내는 함수이다.
   return useMutation({
