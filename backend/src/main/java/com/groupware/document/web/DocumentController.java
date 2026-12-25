@@ -34,6 +34,7 @@ class DocumentController {
     private final DocumentWithdrawService documentWithdrawService;
     private final DocumentViewService documentViewService;
 
+    //기안생성
     @PostMapping("/api/documents")
     @ResponseStatus(HttpStatus.CREATED)
     DraftCreatedResponse createDraft(
@@ -43,6 +44,7 @@ class DocumentController {
         return documentDraftService.createDraft(authenticatedAccount.accountId(), request);
     }
 
+    //문서보기
     @GetMapping("/api/documents/{documentId}")
     DocumentViewResponse view(
             @AuthenticationPrincipal AuthenticatedAccount authenticatedAccount,
@@ -50,7 +52,7 @@ class DocumentController {
     ) {
         return documentViewService.view(authenticatedAccount.accountId(), documentId);
     }
-
+    //내 문서 목록에서 1건을 조회할 때 사용되는 컨트롤러
     @GetMapping("/api/documents/{documentId}/draft")
     DraftResponse findDraft(
             @AuthenticationPrincipal AuthenticatedAccount authenticatedAccount,
@@ -59,6 +61,7 @@ class DocumentController {
         return documentDraftService.findDraft(authenticatedAccount.accountId(), documentId);
     }
 
+    //결재선 미리보기
     @GetMapping("/api/documents/{documentId}/approval-line-preview")
     ApprovalLinePreviewResponse previewApprovalLine(
             @AuthenticationPrincipal AuthenticatedAccount authenticatedAccount,
@@ -66,6 +69,7 @@ class DocumentController {
     ) {
         return documentSubmitService.preview(authenticatedAccount.accountId(), documentId);
     }
+
 
     @PutMapping("/api/documents/{documentId}")
     DraftUpdatedResponse updateDraft(
@@ -75,7 +79,7 @@ class DocumentController {
     ) {
         return documentDraftService.updateDraft(authenticatedAccount.accountId(), documentId, request);
     }
-
+    //상신 핵심 코드
     @PostMapping("/api/documents/{documentId}/submit")
     DocumentSubmittedResponse submit(
             @AuthenticationPrincipal AuthenticatedAccount authenticatedAccount,
@@ -112,6 +116,7 @@ class DocumentController {
         return documentRejectService.reject(authenticatedAccount, documentId, request);
     }
 
+    //회수
     @PostMapping("/api/documents/{documentId}/withdraw")
     DocumentWithdrawnResponse withdraw(
             @AuthenticationPrincipal AuthenticatedAccount authenticatedAccount,
