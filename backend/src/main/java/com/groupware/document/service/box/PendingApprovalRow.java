@@ -11,6 +11,7 @@ record PendingApprovalRow(
         String drafterDepartmentName,
         int submissionRound,
         LocalDateTime arrivedAt,
-        String originalApproverName
+        String originalApproverName,
+        boolean unviewed
 ) {
 }
