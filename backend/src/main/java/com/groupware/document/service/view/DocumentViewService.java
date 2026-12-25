@@ -29,7 +29,7 @@ public class DocumentViewService {
     @Transactional
     public DocumentViewResponse view(long accountId, long documentId) {
         LocalDateTime viewedAt = LocalDateTime.now(clock);
-        Document document = getDocument(documentId);
+        Document document = getDocument(documentId); //이번 회차에대한 결재선에 대한 정보를 문서객체로 가지고 있음
         long employeeId = findViewerEmployeeId(accountId);
         List<Long> proxyEmployeeIds = findProxyEmployeeIds(document, viewedAt);
         DocumentViewer viewer = document.checkViewableBy(employeeId, proxyEmployeeIds);

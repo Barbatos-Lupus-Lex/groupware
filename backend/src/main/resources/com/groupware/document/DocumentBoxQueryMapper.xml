@@ -14,6 +14,7 @@
             <arg column="submission_round" name="submissionRound" javaType="_int"/>
             <arg column="arrived_at" name="arrivedAt" javaType="java.time.LocalDateTime"/>
             <arg column="original_approver_name" name="originalApproverName" javaType="string"/>
+            <arg column="unviewed" name="unviewed" javaType="_boolean"/>
         </constructor>
     </resultMap>
 
@@ -62,6 +63,18 @@
         )
     </sql>
 
+    <sql id="unviewed">
+        NOT EXISTS (
+        SELECT 1
+        FROM   document_view_log AS dvl
+        WHERE  dvl.document_id = d.document_id
+        AND    dvl.created_by = #{accountId}
+        AND    dvl.view_route_type = 'NORMAL'
+        AND    dvl.view_action_type = 'VIEW'
+        AND    dvl.created_at >= al.arrived_at
+        )
+    </sql>
+
     <select id="findPendingApprovals" resultMap="pendingApprovalRow">
         SELECT d.document_id,
         d.title,
@@ -71,7 +84,8 @@
         dv.drafter_department_name,
         d.submission_round,
         al.arrived_at,
-        CASE WHEN al.approver_employee_id = #{employeeId} THEN NULL ELSE ae.employee_name END AS original_approver_name
+        CASE WHEN al.approver_employee_id = #{employeeId} THEN NULL ELSE ae.employee_name END AS original_approver_name,
+        <include refid="unviewed"/> AS unviewed
         <include refid="pendingApprovalFrom"/>
         JOIN   document_version AS dv
         ON     dv.document_id = d.document_id
@@ -93,7 +107,14 @@
         <include refid="pendingApprovalWhere"/>
     </select>
 
-    <select id="findMyDocuments" resultMap="myDocumentRow">
+    <select id="countUnviewedPendingApprovals" resultType="long">
+        SELECT COUNT(*)
+        <include refid="pendingApprovalFrom"/>
+        <include refid="pendingApprovalWhere"/>
+        AND    <include refid="unviewed"/>
+    </select>
+
+    <sql id="myDocumentSelect">
         SELECT d.document_id,
         d.document_no,
         d.title,
@@ -127,12 +148,33 @@
         LEFT JOIN employee AS ce
         ON     ce.employee_id = cal.approver_employee_id
         WHERE  d.drafter_employee_id = #{employeeId}
+    </sql>
+
+    <select id="findMyDocuments" resultMap="myDocumentRow">
+        <include refid="myDocumentSelect"/>
         ORDER BY d.updated_at DESC, d.document_id DESC
         LIMIT  #{limit} OFFSET #{offset}
     </select>
 
     <select id="countMyDocuments" resultType="long">
         SELECT COUNT(*)
+        FROM   document AS d
+        WHERE  d.drafter_employee_id = #{employeeId}
+    </select>
+
+    <select id="findRecentMyDocuments" resultMap="myDocumentRow">
+        <include refid="myDocumentSelect"/>
+        AND    d.document_status = #{documentStatus}
+        ORDER BY d.updated_at DESC, d.document_id DESC
+        LIMIT  #{limit}
+    </select>
+
+    <select id="countMyDocumentsByStatus" resultType="com.groupware.document.service.box.MyDocumentCounts">
+        SELECT COUNT(*) AS total_count,
+        COUNT(CASE WHEN d.document_status = 'DRAFT' THEN 1 END) AS draft_count,
+        COUNT(CASE WHEN d.document_status = 'IN_PROGRESS' THEN 1 END) AS in_progress_count,
+        COUNT(CASE WHEN d.document_status = 'COMPLETED' THEN 1 END) AS completed_count,
+        COUNT(CASE WHEN d.document_status = 'REJECTED' THEN 1 END) AS rejected_count
         FROM   document AS d
         WHERE  d.drafter_employee_id = #{employeeId}
     </select>

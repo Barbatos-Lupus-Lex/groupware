@@ -54,6 +54,7 @@ public class DocumentBoxControllerTest {
     private static final String NO_LOGIN_PASSWORD_HASH = "NO-LOGIN-TEST-ACCOUNT";
     private static final String PENDING = "/api/approvals/pending";
     private static final String MINE = "/api/documents/mine";
+    private static final String SUMMARY = "/api/documents/mine/summary";
 
     private final MockMvc mockMvc;
     private final JdbcTemplate jdbcTemplate;
@@ -303,6 +304,114 @@ public class DocumentBoxControllerTest {
     }
 
     @Test
+    @DisplayName("결재할 문서는 팀장이 열람하기 전까지 미열람(unviewed)이고, 미열람 수는 지금 페이지가 아니라 전체에서 센다. 열람하면 미열람 수에서 빠진다.")
+    void viewingDocumentClearsUnviewed() throws Exception {
+        long first = submittedDocument("첫째");
+        submittedDocument("둘째");
+
+        list(teamHeadAccountId, PENDING + "?page=0&size=1")
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].unviewed").value(true))
+                .andExpect(jsonPath("$.unviewedCount").value(2));
+
+        view(teamHeadAccountId, first).andExpect(status().isOk());
+
+        list(teamHeadAccountId, PENDING)
+                .andExpect(jsonPath("$.totalCount").value(2))
+                .andExpect(jsonPath("$.unviewedCount").value(1))
+                .andExpect(jsonPath("$.items[0].unviewed").value(false))
+                .andExpect(jsonPath("$.items[1].unviewed").value(true));
+    }
+
+    @Test
+    @DisplayName("미열람은 사람마다 따로 센다. 팀장이 열람해도 팀장의 대결자에게는 미열람으로 남는다.")
+    void unviewedIsCountedPerAccount() throws Exception {
+        LocalDateTime now = LocalDateTime.now(clock);
+        organization.proxy(teamHeadId, proxyId, now, now.plusDays(1), null);
+        long documentId = submittedDocument("휴가 신청");
+
+        view(teamHeadAccountId, documentId).andExpect(status().isOk());
+
+        list(teamHeadAccountId, PENDING)
+                .andExpect(jsonPath("$.unviewedCount").value(0));
+        list(proxyAccountId, PENDING)
+                .andExpect(jsonPath("$.unviewedCount").value(1))
+                .andExpect(jsonPath("$.items[0].unviewed").value(true));
+    }
+
+    @Test
+    @DisplayName("실장이 자기 차례가 오기 전에 열람한 것은 세지 않으므로, 팀장이 승인해 차례가 오면 미열람으로 보인다.")
+    void viewBeforeTurnDoesNotCount() throws Exception {
+        long documentId = submittedDocument("휴가 신청");
+        view(officeHeadAccountId, documentId).andExpect(status().isOk());
+
+        approve(teamHeadAccountId, documentId).andExpect(status().isOk());
+
+        list(officeHeadAccountId, PENDING)
+                .andExpect(jsonPath("$.unviewedCount").value(1))
+                .andExpect(jsonPath("$.items[0].unviewed").value(true));
+    }
+
+    @Test
+    @DisplayName("팀장이 열람하고 반려한 문서가 재상신되면, 도착 시각이 새로 찍히므로 팀장에게 다시 미열람으로 보인다.")
+    void resubmittedDocumentIsUnviewedAgain() throws Exception {
+        long documentId = submittedDocument("휴가 신청");
+        view(teamHeadAccountId, documentId).andExpect(status().isOk());
+        reject(teamHeadAccountId, documentId).andExpect(status().isOk());
+
+        resubmit(drafterAccountId, documentId).andExpect(status().isOk());
+
+        list(teamHeadAccountId, PENDING)
+                .andExpect(jsonPath("$.unviewedCount").value(1))
+                .andExpect(jsonPath("$.items[0].unviewed").value(true));
+    }
+
+    @Test
+    @DisplayName("내 문서 요약은 상태별 건수와 상태마다 최근 문서를 돌려주고, 남의 문서는 세지 않는다.")
+    void summaryShowsMyDocumentsByStatus() throws Exception {
+        long completedId = submittedDocument("완료할 문서");
+        approve(teamHeadAccountId, completedId).andExpect(status().isOk());
+        approve(officeHeadAccountId, completedId).andExpect(status().isOk());
+        long rejectedId = submittedDocument("반려할 문서");
+        reject(teamHeadAccountId, rejectedId).andExpect(status().isOk());
+        long inProgressId = submittedDocument("결재 중인 문서");
+        long draftId = draft("임시저장한 문서");
+
+        list(drafterAccountId, SUMMARY)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.counts.totalCount").value(4))
+                .andExpect(jsonPath("$.counts.draftCount").value(1))
+                .andExpect(jsonPath("$.counts.inProgressCount").value(1))
+                .andExpect(jsonPath("$.counts.completedCount").value(1))
+                .andExpect(jsonPath("$.counts.rejectedCount").value(1))
+                .andExpect(jsonPath("$.inProgressItems[0].documentId").value(inProgressId))
+                .andExpect(jsonPath("$.inProgressItems[0].currentApproverName").value("팀장A"))
+                .andExpect(jsonPath("$.completedItems[0].documentId").value(completedId))
+                .andExpect(jsonPath("$.completedItems[0].documentNo").isNotEmpty())
+                .andExpect(jsonPath("$.rejectedItems[0].documentId").value(rejectedId))
+                .andExpect(jsonPath("$.draftItems[0].documentId").value(draftId));
+        list(teamHeadAccountId, SUMMARY)
+                .andExpect(jsonPath("$.counts.totalCount").value(0))
+                .andExpect(jsonPath("$.inProgressItems.length()").value(0));
+    }
+
+    @Test
+    @DisplayName("내 문서 요약의 문서는 상태마다 최근에 바뀐 세 건까지이고, 건수는 전체 수다.")
+    void summaryKeepsThreeRecentDocumentsPerStatus() throws Exception {
+        draft("첫째");
+        long second = draft("둘째");
+        long third = draft("셋째");
+        long fourth = draft("넷째");
+
+        list(drafterAccountId, SUMMARY)
+                .andExpect(jsonPath("$.counts.draftCount").value(4))
+                .andExpect(jsonPath("$.draftItems.length()").value(3))
+                .andExpect(jsonPath("$.draftItems[0].documentId").value(fourth))
+                .andExpect(jsonPath("$.draftItems[1].documentId").value(third))
+                .andExpect(jsonPath("$.draftItems[2].documentId").value(second));
+    }
+
+    @Test
     @DisplayName("page가 음수이거나 size가 0·51이거나 숫자가 아니면 400 INVALID_REQUEST다.")
     void invalidPagingIsBadRequest() throws Exception {
         for (String query : List.of("?page=-1", "?size=0", "?size=51", "?page=abc")) {
@@ -313,17 +422,22 @@ public class DocumentBoxControllerTest {
     }
 
     @Test
-    @DisplayName("사원이 아닌 계정(비상 계정)은 두 목록 모두 빈 목록(200)을 받는다.")
+    @DisplayName("사원이 아닌 계정(비상 계정)은 두 목록 모두 빈 목록(200)을, 요약은 0건(200)을 받는다.")
     void nonEmployeeAccountGetsEmptyLists() throws Exception {
         long emergencyAccountId = findEmergencyAccountId();
 
         list(emergencyAccountId, PENDING)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalCount").value(0))
+                .andExpect(jsonPath("$.unviewedCount").value(0))
                 .andExpect(jsonPath("$.items.length()").value(0));
         list(emergencyAccountId, MINE)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalCount").value(0));
+        list(emergencyAccountId, SUMMARY)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.counts.totalCount").value(0))
+                .andExpect(jsonPath("$.draftItems.length()").value(0));
     }
 
     private long draft(String title) throws Exception {

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useMyDocuments, useWithdrawDocument } from '@/features/document/documentApi.js'
+import { documentPath } from '@/features/document/documentPath.js'
 import DocumentProgress from '@/features/document/DocumentProgress.jsx'
 import DocumentTitleCell from '@/features/document/DocumentTitleCell.jsx'
 import WithdrawDialog from '@/features/document/WithdrawDialog.jsx'
@@ -16,13 +17,6 @@ import QueryState from '@/shared/ui/QueryState.jsx'
 import TableCell from '@/shared/ui/TableCell.jsx'
 
 const HEADERS = ['제목', '진행 상황', '최근 변경', '문서 번호', '양식', '회수']
-
-function documentPath(item) {
-  if (item.documentStatus === 'DRAFT') {
-    return `/documents/${item.documentId}/edit`
-  }
-  return `/documents/${item.documentId}`
-}
 
 function MyDocumentsPage() {
   const [confirmingItem, setConfirmingItem] = useState(null)
