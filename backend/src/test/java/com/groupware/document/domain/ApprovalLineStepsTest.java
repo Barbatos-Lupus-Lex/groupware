@@ -69,10 +69,10 @@ public class ApprovalLineStepsTest {
                 ApprovalLineStep.restore(SECOND_SEAT, ApprovalLineStatus.WAITING, null),
                 ApprovalLineStep.restore(FIRST_SEAT, ApprovalLineStatus.CURRENT, ARRIVED_AT)));
 
-        ApprovalLineStep current = steps.current().orElseThrow();
+        ApprovalLineStep current = steps.currentStep();
 
         assertThat(current.getStep()).isEqualTo(1);
-        assertThat(steps.nextOf(current).orElseThrow().getStep()).isEqualTo(2);
+        assertThat(steps.findNextStep(current).orElseThrow().getStep()).isEqualTo(2);
     }
 
     @Test

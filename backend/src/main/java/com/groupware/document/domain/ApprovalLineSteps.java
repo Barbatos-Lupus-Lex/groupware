@@ -14,6 +14,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.IntStream;
 
+//한 문서의 결재선 전체를 담고, 그 결재선에 대한 질문에 답하고, 승인, 반려, 회수하면 각 단계가 어떻게 바뀌는지
+//계산하는 일급 컬렉션이다.
 public final class ApprovalLineSteps {
 
     private final List<ApprovalLineStep> steps;
@@ -26,13 +28,13 @@ public final class ApprovalLineSteps {
         boolean numberedFromOne = IntStream.range(0, this.steps.size())
                 .allMatch(index -> this.steps.get(index).getStep() == index + 1);
         if (!numberedFromOne) {
-            throw new IllegalArgumentException("결재 칸 번호는 1부터 빠짐없이 이어져야 합니다.");
+            throw new IllegalArgumentException("결재 단계 번호는 1부터 빠짐없이 이어져야 합니다.");
         }
         long currentCount = this.steps.stream()
                 .filter(step -> step.isCurrent())
                 .count();
         if (currentCount > 1) {
-            throw new IllegalArgumentException("지금 차례인 결재 칸은 하나뿐이어야 합니다.");
+            throw new IllegalArgumentException("지금 차례인 결재 단계는 하나뿐이어야 합니다.");
         }
     }
 
@@ -50,8 +52,8 @@ public final class ApprovalLineSteps {
                 .anyMatch(step -> step.isProcessedBy(employeeId));
     }
 
-    Optional<Long> currentApproverEmployeeId() {
-        return current().map(step -> step.getApproverEmployeeId());
+    long currentApproverEmployeeId() {
+        return currentStep().getApproverEmployeeId();
     }
 
     ApprovalProcessType processTypeFor(long employeeId, List<Long> proxyEmployeeIds, long drafterEmployeeId) {
@@ -78,22 +80,20 @@ public final class ApprovalLineSteps {
         return ApprovalAvailability.PROXY;
     }
 
-    private ApprovalHistory historyOf(DocumentEventType eventType, ApprovalLineStep step, ApprovalProcess process,
-                                      long sessionLoginHistoryId) {
-        return new ApprovalHistory(eventType, step.getStep(), process.actualApproverEmployeeId(),
-                sessionLoginHistoryId);
-    }
-
     ApprovalOutcome approveCurrent(ApprovalProcess process, long sessionLoginHistoryId) {
         ApprovalLineStep currentStep = currentStep();
         ApprovalLineStep approvedStep = currentStep.approve(process);
-        Optional<ApprovalLineStep> nextStep = nextOf(currentStep);
+        Optional<ApprovalLineStep> nextStep = findNextStep(currentStep);
+
         if (nextStep.isEmpty()) {
-            return new FinalApproval(approvedStep,
-                    historyOf(DocumentEventType.FINAL_APPROVED, currentStep, process, sessionLoginHistoryId));
+            ApprovalHistory history = historyOf(DocumentEventType.FINAL_APPROVED, currentStep, process,
+                    sessionLoginHistoryId);
+            return new FinalApproval(approvedStep, history);
         }
-        return new ApprovalResult(approvedStep, nextStep.get().arrive(process.processedAt()),
-                historyOf(DocumentEventType.APPROVED, currentStep, process, sessionLoginHistoryId));
+
+        ApprovalLineStep arrivedStep = nextStep.get().arrive(process.processedAt());
+        ApprovalHistory history = historyOf(DocumentEventType.APPROVED, currentStep, process, sessionLoginHistoryId);
+        return new ApprovalResult(approvedStep, arrivedStep, history);
     }
 
     RejectionResult rejectCurrent(ApprovalProcess process, long sessionLoginHistoryId) {
@@ -103,13 +103,8 @@ public final class ApprovalLineSteps {
                 .filter(step -> step.isWaiting())
                 .map(step -> step.stop())
                 .toList();
-        return new RejectionResult(rejectedStep, stoppedSteps,
-                historyOf(DocumentEventType.REJECTED, currentStep, process, sessionLoginHistoryId));
-    }
-
-    boolean approvalStarted() {
-        return steps.stream()
-                .anyMatch(step -> step.getStatus() == ApprovalLineStatus.APPROVED);
+        ApprovalHistory history = historyOf(DocumentEventType.REJECTED, currentStep, process, sessionLoginHistoryId);
+        return new RejectionResult(rejectedStep, stoppedSteps, history);
     }
 
     List<ApprovalLineStep> stopForWithdrawal() {
@@ -121,34 +116,41 @@ public final class ApprovalLineSteps {
                 .toList();
     }
 
+    boolean approvalStarted() {
+        return steps.stream()
+                .anyMatch(step -> step.getStatus() == ApprovalLineStatus.APPROVED);
+    }
+
     boolean isCompletedBy(FinalApproval finalApproval) {
-        Optional<ApprovalLineStep> currentStep = current();
-        if (currentStep.isEmpty()) {
+        ApprovalLineStep currentStep = currentStep();
+        if (currentStep.getStep() != finalApproval.approvedStep().getStep()) {
             return false;
         }
-        ApprovalLineStep lastStep = currentStep.get();
-        return lastStep.getStep() == finalApproval.approvedStep().getStep()
-                && nextOf(lastStep).isEmpty()
-                && steps.stream()
-                .filter(step -> step != lastStep)
+        if (findNextStep(currentStep).isPresent()) {
+            return false;
+        }
+        return steps.stream()
+                .filter(step -> step != currentStep)
                 .allMatch(step -> step.getStatus() == ApprovalLineStatus.APPROVED);
     }
 
-    Optional<ApprovalLineStep> current() {
+    ApprovalLineStep currentStep() {
         return steps.stream()
                 .filter(step -> step.isCurrent())
-                .findFirst();
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("결재 중인 문서에 지금 차례인 결재 단계가 없습니다."));
     }
 
-    Optional<ApprovalLineStep> nextOf(ApprovalLineStep step) {
-        int nextStep = step.getStep() + 1;
+    Optional<ApprovalLineStep> findNextStep(ApprovalLineStep currentStep) {
+        int nextStepNumber = currentStep.getStep() + 1;
         return steps.stream()
-                .filter(candidate -> candidate.getStep() == nextStep)
+                .filter(step -> step.getStep() == nextStepNumber)
                 .findFirst();
     }
 
-    private ApprovalLineStep currentStep() {
-        return current()
-                .orElseThrow(() -> new IllegalStateException("결재 중인 문서에 지금 차례인 결재 칸이 없습니다."));
+    private ApprovalHistory historyOf(DocumentEventType eventType, ApprovalLineStep step, ApprovalProcess process,
+                                      long sessionLoginHistoryId) {
+        return new ApprovalHistory(eventType, step.getStep(), process.actualApproverEmployeeId(),
+                sessionLoginHistoryId);
     }
 }

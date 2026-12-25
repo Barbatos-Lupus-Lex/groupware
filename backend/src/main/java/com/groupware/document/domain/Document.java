@@ -92,7 +92,7 @@ public class Document {
     public static Document restoreWithCurrentRoundSteps(DocumentSnapshot snapshot,
                                                         ApprovalLineSteps currentRoundSteps) {
         if (snapshot.status() == DocumentStatus.IN_PROGRESS && currentRoundSteps.isEmpty()) {
-            throw new IllegalArgumentException("결재 중인 문서는 이번 회차 결재 칸이 있어야 합니다.");
+            throw new IllegalArgumentException("결재 중인 문서는 이번 회차 결재 단계가 있어야 합니다.");
         }
         return new Document(snapshot, currentRoundSteps);
     }
@@ -187,7 +187,7 @@ public class Document {
         if (status != DocumentStatus.IN_PROGRESS) {
             return Optional.empty();
         }
-        return currentRoundSteps.currentApproverEmployeeId();
+        return Optional.of(currentRoundSteps.currentApproverEmployeeId());
     }
 
     public ApprovalProcessType checkApprovableBy(long employeeId, int expectedSubmissionRound,
@@ -262,7 +262,7 @@ public class Document {
         Objects.requireNonNull(finalApproval, "finalApproval");
         Objects.requireNonNull(documentNumber, "documentNumber");
         if (status != DocumentStatus.IN_PROGRESS || !currentRoundSteps.isCompletedBy(finalApproval)) {
-            throw new IllegalStateException("마지막 결재 칸을 승인한 결재 중 문서만 완료할 수 있습니다.");
+            throw new IllegalStateException("마지막 결재 단계를 승인한 결재 중 문서만 완료할 수 있습니다.");
         }
         LocalDateTime approvedAt = finalApproval.approvedStep().getProcess().processedAt();
         if (documentNumber.year() != approvedAt.getYear()) {
