@@ -1,5 +1,6 @@
 import { usePendingApprovals } from '@/features/document/documentApi.js'
 import DocumentTitleCell from '@/features/document/DocumentTitleCell.jsx'
+import UnviewedMark from '@/features/document/UnviewedMark.jsx'
 import WaitingDays from '@/features/document/WaitingDays.jsx'
 import { formatDateTime } from '@/shared/lib/formatDateTime.js'
 import { usePageNumber } from '@/shared/lib/usePageNumber.js'
@@ -16,6 +17,7 @@ function PendingApprovalsPage() {
   const pageNumber = usePageNumber()
   const approvals = usePendingApprovals(pageNumber)
   const items = approvals.data?.items ?? []
+  const hasUnviewed = items.some((item) => item.unviewed)
 
   return (
     <section className="space-y-4">
@@ -33,7 +35,12 @@ function PendingApprovalsPage() {
         <DataTable headers={HEADERS} updating={approvals.isPlaceholderData}>
           {items.map((item) => (
             <tr key={item.documentId}>
-              <DocumentTitleCell to={`/documents/${item.documentId}`} title={item.title} urgent={item.urgent}>
+              <DocumentTitleCell
+                to={`/documents/${item.documentId}`}
+                title={item.title}
+                urgent={item.urgent}
+                mark={hasUnviewed && <span className="flex w-4.5 shrink-0">{item.unviewed && <UnviewedMark />}</span>}
+              >
                 {item.submissionRound > 1 && <Badge>재상신</Badge>}
                 {item.originalApproverName && <Badge>{item.originalApproverName} 대결</Badge>}
               </DocumentTitleCell>

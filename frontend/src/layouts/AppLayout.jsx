@@ -1,5 +1,6 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router'
 import { useExtendLogin, useLogout, useMe } from '@/features/auth/authApi.js'
+import PendingApprovalsMenu from '@/features/document/PendingApprovalsMenu.jsx'
 import { cn } from '@/shared/lib/cn.js'
 import { buttonsVariant } from '@/shared/ui/buttonsVariant.js'
 import ErrorText from '@/shared/ui/ErrorText.jsx'
@@ -33,8 +34,8 @@ function AppLayout() {
           <Link to="/" className="text-lg font-semibold text-brand-600">
             그룹웨어
           </Link>
-          <nav className="flex flex-wrap gap-x-2 gap-y-1">
-            <NavLink to="/approvals/pending" className={menuClassName}>결재할 문서</NavLink>
+          <nav className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <PendingApprovalsMenu className={menuClassName} />
             <NavLink to="/documents/mine" className={menuClassName}>내 문서</NavLink>
             <NavLink to="/documents/new" className={menuClassName}>새 문서</NavLink>
           </nav>

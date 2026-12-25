@@ -3,6 +3,7 @@ import { http } from '@/shared/lib/http.js'
 
 export const documentKeys = {
   mine: ['documents', 'mine'],
+  mineSummary: ['documents', 'mine', 'summary'],
   pendingApprovals: ['documents', 'pending-approvals'],
   view: (documentId) => ['documents', 'view', documentId],
   draft: (documentId) => ['documents', 'draft', documentId],
@@ -31,11 +32,23 @@ export function useMyDocuments(pageNumber) {
   })
 }
 
+export function useMyDocumentSummary() {
+  return useQuery({
+    queryKey: documentKeys.mineSummary,
+    queryFn: async () => {
+      const response = await http.get('/documents/mine/summary')
+      return response.data
+    },
+  })
+}
+
 export function useDocument(documentId) {
+  const queryClient = useQueryClient()
   return useQuery({
     queryKey: documentKeys.view(documentId),
     queryFn: async () => {
       const response = await http.get(`/documents/${documentId}`)
+      queryClient.invalidateQueries({ queryKey: documentKeys.pendingApprovals })
       return response.data
     },
     enabled: documentId !== null,
